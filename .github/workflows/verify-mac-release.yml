@@ -1,0 +1,109 @@
+name: Verify Mac release
+on:
+  push:
+    branches: [validation/macos-launch]
+permissions:
+  contents: read
+
+jobs:
+  native-launch:
+    name: macOS ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            label: Apple Silicon
+            package_arch: arm64
+            machine: arm64
+            sha256: 8a15ca7f5cb3e43493f4c7fb268147d273943be10aefc2190d3c76614fe1a2ae
+          - os: macos-15-intel
+            label: Intel
+            package_arch: x64
+            machine: x86_64
+            sha256: ebcf8ec663acd33d8e229aa68f86bbd8db95c64cdf11feec117570a4bd16207d
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: v0.1.0
+          persist-credentials: false
+      - name: Download and verify the exact released ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_ARCH: ${{ matrix.package_arch }}
+          MACHINE: ${{ matrix.machine }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          test "$(uname -m)" = "$MACHINE"
+          sw_vers
+          name="Dusty-0.1.0-mac-$PACKAGE_ARCH.zip"
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.0" --jq ".assets[] | select(.name == \"$name\") | .id")
+          test -n "$asset"
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset" -H 'Accept: application/octet-stream' > "$RUNNER_TEMP/$name"
+          echo "$SHA256  $RUNNER_TEMP/$name" | shasum -a 256 -c
+          ditto -x -k "$RUNNER_TEMP/$name" "$RUNNER_TEMP/dusty-mac"
+          app="$RUNNER_TEMP/dusty-mac/Dusty.app"
+          file "$app/Contents/MacOS/Dusty" "$app/Contents/Resources/backend/python/bin/python3"
+          if codesign --verify --deep --strict --verbose=2 "$app"; then
+            echo "macOS verified the bundle's existing ad-hoc signatures."
+          else
+            echo "::warning::macOS bundle signature verification failed."
+          fi
+          if spctl --assess --type execute --verbose=3 "$app"; then
+            echo "Gatekeeper assessment accepted the bundle."
+          else
+            echo "Gatekeeper did not accept the bundle for unidentified-developer distribution."
+          fi
+      - name: Start the bundled Python service
+        shell: bash
+        run: |
+          app="$RUNNER_TEMP/dusty-mac/Dusty.app"
+          python3 - "$app/Contents/Resources/backend" <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import secrets
+          import select
+          import subprocess
+          import sys
+          import tempfile
+          from urllib.request import Request, urlopen
+
+          backend = Path(sys.argv[1])
+          secret = secrets.token_hex(32)
+          with tempfile.TemporaryDirectory() as data:
+              child = subprocess.Popen([str(backend / "python/bin/python3"), "-I", "-B", "-u",
+                                        str(backend / "service.py")], cwd=backend,
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+              try:
+                  child.stdin.write(json.dumps({"secret": secret, "data": data}) + "\n")
+                  child.stdin.flush()
+                  ready, _, _ = select.select([child.stdout], [], [], 25)
+                  assert ready, "Bundled Python did not announce a port"
+                  port = child.stdout.readline().strip()
+                  assert port.isdecimal(), f"Bundled Python exited during startup: {child.poll()}"
+                  request = Request("http://127.0.0.1:" + port + "/health",
+                                    headers={"Cookie": "dusty_window=" + secret})
+                  with urlopen(request, timeout=5) as response:
+                      assert json.load(response) == {"status": "ok"}
+              finally:
+                  child.stdin.close()
+                  try:
+                      child.wait(timeout=12)
+                  except subprocess.TimeoutExpired:
+                      child.kill()
+                      child.wait()
+                      raise
+              assert child.returncode == 0
+          print("Bundled Python started, returned healthy, and stopped cleanly.")
+          PY
+      - name: Launch the real Electron app and exercise the packaged UI
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dusty-smoke-venv"
+          python="$RUNNER_TEMP/dusty-smoke-venv/bin/python"
+          "$python" -m pip --disable-pip-version-check -q install playwright==1.58.2
+          "$python" desktop/smoke.py "$RUNNER_TEMP/dusty-mac/Dusty.app/Contents/MacOS/Dusty"
