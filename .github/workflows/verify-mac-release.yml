@@ -9,7 +9,7 @@ jobs:
   native-launch:
     name: macOS ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 7
+    timeout-minutes: 4
     strategy:
       fail-fast: false
       matrix:
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: v0.1.0
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Download and verify the exact released ZIP
         shell: bash
@@ -100,10 +100,13 @@ jobs:
               assert child.returncode == 0
           print("Bundled Python started, returned healthy, and stopped cleanly.")
           PY
-      - name: Launch the real Electron app and exercise the packaged UI
+      - name: Launch the released Electron app via its embedded Chromium
         shell: bash
         run: |
-          python3 -m venv "$RUNNER_TEMP/dusty-smoke-venv"
-          python="$RUNNER_TEMP/dusty-smoke-venv/bin/python"
-          "$python" -m pip --disable-pip-version-check -q install playwright==1.65.2
-          "$python" desktop/smoke.py "$RUNNER_TEMP/dusty-mac/Dusty.app/Contents/MacOS/Dusty"
+          node --version
+          probe="$RUNNER_TEMP/dusty-mac/Dusty.app/Contents/MacOS/Dusty"
+          if node -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)'; then
+            node .github/scripts/probe_mac_app.mjs "$probe"
+          else
+            node --experimental-websocket .github/scripts/probe_mac_app.mjs "$probe"
+          fi
