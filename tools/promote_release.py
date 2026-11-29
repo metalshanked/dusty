@@ -2,15 +2,24 @@
 import argparse
 import hashlib
 import re
+import stat
 from pathlib import Path
 from tempfile import mkdtemp
 
 
+def is_link(path: Path) -> bool:
+    try:
+        attrs = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(attrs.st_mode) or bool(getattr(attrs, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 def verify(folder: Path) -> str:
-    if not folder.is_dir() or folder.is_symlink() or folder.is_junction():
+    if not folder.is_dir() or is_link(folder):
         raise ValueError("Expected a regular release directory.")
     entries = list(folder.iterdir())
-    if any(p.is_symlink() or not p.is_file() for p in entries):
+    if any(is_link(p) or not p.is_file() for p in entries):
         raise ValueError("The release folder must contain only regular files.")
     names = {p.name for p in entries}
     sources = [n for n in names if re.fullmatch(r"Dusty-\d+\.\d+\.\d+-source\.zip", n)]
@@ -37,7 +46,7 @@ def verify(folder: Path) -> str:
 
 def promote(candidate: Path, current: Path) -> str:
     for path in (candidate, current):
-        if path.is_symlink() or path.is_junction():
+        if is_link(path):
             raise ValueError("A release directory cannot be a link.")
     candidate, current = candidate.resolve(strict=True), current.resolve()
     if candidate.is_relative_to(current) or current.is_relative_to(candidate):
