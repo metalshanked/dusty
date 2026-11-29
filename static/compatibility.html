@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" id="theme-color" content="#f4f6f9">
+  <title>Model compatibility · Dusty</title>
+  <script src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/compatibility.css">
+  <script type="module" src="/static/dist/theme.js"></script>
+  <script type="module" src="/static/compatibility.js"></script>
+</head>
+<body>
+  <header class="app-bar"></header>
+  <main class="workspace models">
+    <h1>Model compatibility</h1>
+    <p>Dusty connects to robot vacuums paired with the Roborock app. Search by retail name, store, or model ID.</p>
+    <section class="card" id="account-models" hidden>
+      <h2>Your Roborock account</h2><ul id="account-list"></ul>
+    </section>
+    <section class="card" aria-label="Model directory">
+      <label for="model-search">Find your model</label>
+      <input type="search" id="model-search" class="field" placeholder="Try Costco Q Revo, S8, or a288">
+      <p>Costco QX Revo Ultra advertises live view, and Ultra 2 owners have used it. Remote Viewing is undocumented on the original, Plus, Arc and MAX. Open a model’s Roborock app features for maps, room cleaning, routines and sources. Dusty hardware testing is pending for all six.</p>
+      <p id="matches" role="status" aria-live="polite">Loading models…</p>
+      <div class="model-scroll"><table><thead><tr><th scope="col">Vacuum</th><th scope="col">Dusty support</th></tr></thead><tbody id="model-rows"></tbody></table></div>
+    </section>
+    <details class="card"><summary>Which features will my vacuum have?</summary>
+      <p>Sign in and open this guide again to see whether Dusty recognizes your vacuum's controls. Cleaning, room editing, dock functions and schedules depend on the model and firmware. Live video also requires Remote Viewing on the vacuum and your normal unlock in the Roborock app.</p>
+      <p>Dusty uses the Python library's V1 vacuum controls. B01 vacuums, Mi Home-only devices, handheld cleaners, lawn mowers and washers are outside this release. A model missing from the directory can still work when its device exposes the supported controls.</p>
+      <p>The directory covers models in the US and German Roborock support catalogs, additional SDK and community records, and Costco's QX range. Regional names and bundles can differ. Reviewed November 29, 2026 for Dusty 0.1.2 and python-roborock 7.33.0.</p>
+    </details>
+    <a href="/">Back to dashboard or sign in</a>
+  </main>
+</body>
+</html>

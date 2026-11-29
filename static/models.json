@@ -1,0 +1,502 @@
+[
+  {
+    "name": "Saros 20",
+    "status": "tested",
+    "id": "roborock.vacuum.a288"
+  },
+  {
+    "name": "QX Revo",
+    "retailer": "Costco",
+    "mobile": {
+      "maps": "Floor mapping is documented.",
+      "rooms": "The app supports selecting individual rooms.",
+      "routines": "Custom routines and scheduled cleaning are listed. The listing does not specify multi-step limits.",
+      "live_view": "No documented Remote Viewing. The manual describes a Reactive Tech obstacle sensor."
+    },
+    "sources": {
+      "Roborock manual": "https://support.roborock.com/hc/en-us/articles/42020930374553-Roborock-QX-Revo-FCC-User-Manual",
+      "App features in retailer listing": "https://www.target.com/p/-/A-1014289258"
+    }
+  },
+  {
+    "name": "QX Revo Arc",
+    "retailer": "Costco",
+    "mobile": {
+      "maps": "Costco documents LiDAR navigation. An owner describes creating a room map.",
+      "rooms": "An owner selected a kitchen and set water and mop settings for that room.",
+      "routines": "An owner edited an existing routine and added a second, kitchen-only mopping step.",
+      "live_view": "No documented Remote Viewing. The manual describes a Reactive Tech obstacle sensor."
+    },
+    "sources": {
+      "Roborock manual": "https://support.roborock.com/hc/en-us/articles/48513136757273-Roborock-QX-Revo-Arc-FCC-User-Manual",
+      "Costco specifications": "https://www.costco.com/p/-/4000400650",
+      "Owner’s room-routine walkthrough": "https://www.reddit.com/r/Roborock/comments/1phfrbd/mopping_boost_for_one_room_and_modifying_the_map/"
+    }
+  },
+  {
+    "name": "QX Revo MAX",
+    "retailer": "Costco",
+    "mobile": {
+      "maps": "Costco documents LiDAR navigation. An owner recorded room IDs and zones on the active map.",
+      "rooms": "The official app sent selected rooms in order, with per-room cleaning settings.",
+      "routines": "An owner recorded the official app creating and editing room and zone steps against a local test server. Cloud schedule sync in Dusty is unverified.",
+      "live_view": "No documented Remote Viewing. Costco specifies Reactive Tech obstacle avoidance."
+    },
+    "sources": {
+      "Costco specifications": "https://www.costco.ca/p/-/roborock-qx-revo-max-robot-vacuum-and-mop-with-25000-pa-suction-power/4201023166",
+      "Owner’s official-app observations": "https://github.com/DonSidro/LocalRock/issues/144"
+    },
+    "id": "roborock.vacuum.a294",
+    "note": "An owner reports a294. Dusty testing is pending."
+  },
+  {
+    "name": "QX Revo Plus",
+    "retailer": "Costco",
+    "id": "roborock.vacuum.a168",
+    "note": "A community report identifies a168. Dusty testing is pending.",
+    "mobile": {
+      "maps": "Costco specifies PreciSense LiDAR mapping.",
+      "rooms": "Selected-room cleaning is unconfirmed in the exact-model sources reviewed.",
+      "routines": "An owner who used both the Plus and Ultra 2 reports creating routines and schedules on both. Per-step settings on the Plus are unconfirmed.",
+      "live_view": "No documented Remote Viewing. The manual describes a Reactive Tech obstacle sensor."
+    },
+    "sources": {
+      "Costco specifications": "https://www.costco.com/p/-/4000431693",
+      "Manufacturer manual via Costco": "https://cdn.bfldr.com/U447IH35/as/xw9tng9j6zbktm29rm3nvjj/2791279_2791279_Roborcock_QX_Revo_Plus_User_Guide",
+      "Plus and Ultra 2 owner report": "https://www.reddit.com/r/Roborock/comments/1u8rghc/first_day_with_costco_qx_revo_ultra_2/",
+      "Reported device ID": "https://github.com/Python-roborock/local_roborock_server/issues/248"
+    }
+  },
+  {
+    "name": "QX Revo Ultra",
+    "retailer": "Costco",
+    "mobile": {
+      "maps": "The first-generation Ultra listing describes quick, multi-level and 3D mapping.",
+      "rooms": "An owner reports selecting individual rooms for cleaning.",
+      "routines": "The manual confirms scheduled cleaning. Multi-step room routines are unconfirmed in the first-generation sources reviewed.",
+      "live_view": "Yes, advertised. The first-generation Ultra listing specifies real-time video calls and two-way audio."
+    },
+    "sources": {
+      "Roborock manual": "https://support.roborock.com/hc/en-us/articles/48801253293721-Roborock-QX-Revo-Ultra-FCC-User-Manual",
+      "Woot product listing": "https://home.woot.com/offers/roborock-qx-revo-ultra-1-robot-vac-mop",
+      "Owner’s room selection report": "https://www.reddit.com/r/Roborock/comments/1rr0ze2/qx_revo_ultra_curvx_new_quirks/"
+    }
+  },
+  {
+    "name": "QX Revo Ultra 2",
+    "retailer": "Costco",
+    "id": "roborock.vacuum.a298",
+    "note": "A community report identifies a298. Dusty testing is pending.",
+    "mobile": {
+      "maps": "Owners describe mapped rooms, floor maps and no-go zones.",
+      "rooms": "An owner reports running a routine that vacuums and mops the kitchen before the other rooms.",
+      "routines": "Owners report setting up room-by-room routines and schedules.",
+      "live_view": "Yes, owner-tested in the Roborock app. An owner used live video, remote driving and voice."
+    },
+    "sources": {
+      "Costco specifications": "https://www.costco.com/p/-/2064561",
+      "Owner’s live video test": "https://www.reddit.com/r/Roborock/comments/1u8rghc/first_day_with_costco_qx_revo_ultra_2/",
+      "Owners’ room and routine reports": "https://www.reddit.com/r/Roborock/comments/1w1k5zm/more_information_needed/",
+      "Reported device ID": "https://github.com/Python-roborock/local_roborock_server/issues/193"
+    }
+  },
+  {
+    "name": "1S",
+    "id": "roborock.vacuum.m1s",
+    "note": "Requires a device discoverable in a Roborock account. Mi Home-only pairing cannot be used."
+  },
+  {
+    "name": "C1",
+    "id": "roborock.vacuum.c1",
+    "note": "Requires a device discoverable in a Roborock account. Mi Home-only pairing cannot be used."
+  },
+  {
+    "name": "E2",
+    "id": "roborock.vacuum.e2",
+    "note": "Requires a device discoverable in a Roborock account. Mi Home-only pairing cannot be used."
+  },
+  {
+    "name": "E4",
+    "id": "roborock.vacuum.a01",
+    "note": "Requires a device discoverable in a Roborock account. Mi Home-only pairing cannot be used."
+  },
+  {
+    "name": "E5",
+    "note": "Requires a device discoverable in a Roborock account. Mi Home-only pairing cannot be used."
+  },
+  {
+    "name": "G10",
+    "id": "roborock.vacuum.a29"
+  },
+  {
+    "name": "G10S",
+    "id": "roborock.vacuum.a46"
+  },
+  {
+    "name": "G10S Pro",
+    "id": "roborock.vacuum.a26"
+  },
+  {
+    "name": "G20S Ultra",
+    "id": "roborock.vacuum.a143"
+  },
+  {
+    "name": "P30 Pro",
+    "id": "roborock.vacuum.a306"
+  },
+  {
+    "name": "Q10 (B01)",
+    "id": "roborock.vacuum.ss07",
+    "status": "b01",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q10 PF",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q10 S5",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q10 S5+",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q10 VF",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q10 VF+",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q10 X5+",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q5",
+    "id": "roborock.vacuum.a34",
+    "status": "sdk"
+  },
+  {
+    "name": "Q5 Max+"
+  },
+  {
+    "name": "Q5 Pro",
+    "id": "roborock.vacuum.a72",
+    "status": "sdk"
+  },
+  {
+    "name": "Q5 Pro+"
+  },
+  {
+    "name": "Q5+"
+  },
+  {
+    "name": "Q7",
+    "id": "roborock.vacuum.a40",
+    "status": "sdk"
+  },
+  {
+    "name": "Q7 L5",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q7 L5+",
+    "note": "Check the detected protocol. Dusty cannot control a B01 variant."
+  },
+  {
+    "name": "Q7 M5",
+    "status": "b01"
+  },
+  {
+    "name": "Q7 M5+",
+    "status": "b01"
+  },
+  {
+    "name": "Q7 Max",
+    "id": "roborock.vacuum.a38",
+    "status": "sdk"
+  },
+  {
+    "name": "Q7 Max+"
+  },
+  {
+    "name": "Q7 Pro"
+  },
+  {
+    "name": "Q7 Pro Max"
+  },
+  {
+    "name": "Q7 Pro Max+"
+  },
+  {
+    "name": "Q7 TF+",
+    "status": "b01"
+  },
+  {
+    "name": "Q7+",
+    "id": "roborock.vacuum.a40"
+  },
+  {
+    "name": "Q8 Max",
+    "id": "roborock.vacuum.a73",
+    "status": "sdk"
+  },
+  {
+    "name": "Q8 Max+"
+  },
+  {
+    "name": "QR 598"
+  },
+  {
+    "name": "QR 798"
+  },
+  {
+    "name": "Qrevo",
+    "id": "roborock.vacuum.a75",
+    "status": "sdk",
+    "aliases": [
+      "Q Revo",
+      "P10"
+    ]
+  },
+  {
+    "name": "Qrevo 2 Pro"
+  },
+  {
+    "name": "Qrevo 2 Pro Set"
+  },
+  {
+    "name": "Qrevo 3 Pro"
+  },
+  {
+    "name": "Qrevo 5AE"
+  },
+  {
+    "name": "Qrevo C"
+  },
+  {
+    "name": "Qrevo C Pro"
+  },
+  {
+    "name": "Qrevo Curv",
+    "id": "roborock.vacuum.a135"
+  },
+  {
+    "name": "Qrevo Curv 2 Flow"
+  },
+  {
+    "name": "Qrevo Curv 2 Pro"
+  },
+  {
+    "name": "Qrevo Curv S5X"
+  },
+  {
+    "name": "Qrevo CurvX"
+  },
+  {
+    "name": "Qrevo Edge"
+  },
+  {
+    "name": "Qrevo Edge 2"
+  },
+  {
+    "name": "Qrevo Edge 2 Flow"
+  },
+  {
+    "name": "Qrevo Edge 2 Pro"
+  },
+  {
+    "name": "Qrevo Edge 2 Set"
+  },
+  {
+    "name": "Qrevo Edge 3 Pro"
+  },
+  {
+    "name": "Qrevo Edge 5V1"
+  },
+  {
+    "name": "Qrevo Edge S5A"
+  },
+  {
+    "name": "Qrevo EdgeC"
+  },
+  {
+    "name": "Qrevo EdgeT"
+  },
+  {
+    "name": "Qrevo Master",
+    "id": "roborock.vacuum.a117"
+  },
+  {
+    "name": "Qrevo MaxV",
+    "id": "roborock.vacuum.a87"
+  },
+  {
+    "name": "Qrevo Plus"
+  },
+  {
+    "name": "Qrevo Pro",
+    "id": "roborock.vacuum.a101"
+  },
+  {
+    "name": "Qrevo S",
+    "id": "roborock.vacuum.a104"
+  },
+  {
+    "name": "Qrevo S Pro"
+  },
+  {
+    "name": "Qrevo S5V"
+  },
+  {
+    "name": "Qrevo Slim"
+  },
+  {
+    "name": "QV 35A"
+  },
+  {
+    "name": "QV 35S"
+  },
+  {
+    "name": "ROCKROBO G10 SG",
+    "id": "roborock.vacuum.a30"
+  },
+  {
+    "name": "S4",
+    "id": "roborock.vacuum.s4",
+    "status": "sdk"
+  },
+  {
+    "name": "S4 Max",
+    "id": "roborock.vacuum.a19",
+    "status": "sdk"
+  },
+  {
+    "name": "S5",
+    "id": "roborock.vacuum.s5",
+    "note": "Requires a device discoverable in a Roborock account. Mi Home-only pairing cannot be used."
+  },
+  {
+    "name": "S5 Max",
+    "id": "roborock.vacuum.s5e",
+    "status": "sdk"
+  },
+  {
+    "name": "S6",
+    "id": "roborock.vacuum.s6",
+    "status": "sdk"
+  },
+  {
+    "name": "S6 Max",
+    "status": "sdk"
+  },
+  {
+    "name": "S6 MaxV",
+    "id": "roborock.vacuum.a10",
+    "status": "sdk"
+  },
+  {
+    "name": "S6 Pure",
+    "id": "roborock.vacuum.a08",
+    "status": "sdk"
+  },
+  {
+    "name": "S7",
+    "id": "roborock.vacuum.a15",
+    "status": "sdk"
+  },
+  {
+    "name": "S7 Max Ultra",
+    "status": "sdk"
+  },
+  {
+    "name": "S7 MaxV",
+    "id": "roborock.vacuum.a27",
+    "status": "sdk"
+  },
+  {
+    "name": "S7 MaxV Ultra",
+    "id": "roborock.vacuum.a65"
+  },
+  {
+    "name": "S7 MaxV+"
+  },
+  {
+    "name": "S7 Pro Ultra",
+    "id": "roborock.vacuum.a62"
+  },
+  {
+    "name": "S7+"
+  },
+  {
+    "name": "S8",
+    "id": "roborock.vacuum.a51",
+    "status": "sdk"
+  },
+  {
+    "name": "S8 Max Ultra"
+  },
+  {
+    "name": "S8 MaxV Ultra",
+    "id": "roborock.vacuum.a97"
+  },
+  {
+    "name": "S8 Pro Ultra",
+    "id": "roborock.vacuum.a70",
+    "status": "sdk"
+  },
+  {
+    "name": "S8+"
+  },
+  {
+    "name": "Saros 10",
+    "id": "roborock.vacuum.a147"
+  },
+  {
+    "name": "Saros 10R",
+    "id": "roborock.vacuum.a144"
+  },
+  {
+    "name": "Saros 20 Complete"
+  },
+  {
+    "name": "Saros 20 Flow"
+  },
+  {
+    "name": "Saros 20 Flow Complete"
+  },
+  {
+    "name": "Saros 20 Neo"
+  },
+  {
+    "name": "Saros 20 Pro Sonic"
+  },
+  {
+    "name": "Saros 20 Sonic"
+  },
+  {
+    "name": "Saros 20X"
+  },
+  {
+    "name": "Saros Z70"
+  },
+  {
+    "name": "T6",
+    "id": "roborock.vacuum.t6"
+  },
+  {
+    "name": "T7",
+    "id": "roborock.vacuum.a11"
+  },
+  {
+    "name": "T7S",
+    "id": "roborock.vacuum.a14"
+  },
+  {
+    "name": "T7S+",
+    "id": "roborock.vacuum.a23"
+  }
+]

@@ -1,0 +1,22 @@
+The dashboard, map renderer, map editor and general robot controls are adapted
+from sakerrr/roborock-web, commit e179500000eef742fda899e75da8a0ad231768ce.
+Copyright (c) 2026 sakerrr. The MIT license is included in LICENSE.
+https://github.com/sakerrr/roborock-web
+
+The three.js frontend dependency is distributed under the MIT license.
+Its license accompanies the compiled frontend in the container.
+
+The native room-assignment protocol was checked against LocalRock's
+MapEditCommands.kt and VacuumRepository.kt at commit
+88cbeeea362b30672ec6bf1076b396a1f4470dae. The routine writer follows
+the mobile workflow documented in LocalRock issue 144.
+https://github.com/DonSidro/LocalRock
+https://github.com/DonSidro/LocalRock/issues/144
+
+Native recurring TIMER fields and cloud scene update behavior were checked
+against observed app records and tests in pponce/homebridge-roborock-matter-plus
+at commit 77950f9d231f3f90872012c9087c096b24ddbb57.
+https://github.com/pponce/homebridge-roborock-matter-plus
+
+python-roborock is distributed under Apache-2.0, with its license included
+in the installed Python package.

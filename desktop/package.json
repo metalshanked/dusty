@@ -1,0 +1,35 @@
+{
+  "name": "dusty",
+  "productName": "Dusty",
+  "version": "0.1.2",
+  "description": "Desktop controls for compatible Roborock vacuums",
+  "author": "Dusty contributors",
+  "license": "MIT",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": { "dist": "electron-builder --publish never" },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "app-builder-lib": { "minimatch": "11.0.1" },
+    "@electron/universal": { "minimatch": "11.0.1" }
+  },
+  "build": {
+    "appId": "org.dustyapp.desktop",
+    "files": ["main.cjs", "package.json"],
+    "extraResources": [{ "from": "build/backend", "to": "backend", "filter": ["**/*"] }],
+    "win": { "target": ["nsis"], "icon": "assets/dusty.ico" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
+    "mac": {
+      "target": ["zip"],
+      "category": "public.app-category.utilities",
+      "icon": "assets/dusty.icns",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Dusty uses your microphone when you select Talk in the robot camera.",
+        "NSLocalNetworkUsageDescription": "Dusty connects to your vacuum on your home network for maps, controls and live video."
+      }
+    }
+  }
+}

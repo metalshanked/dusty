@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" id="theme-color" content="#f4f6f9">
+  <script src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/dist/theme.js"></script>
+  <title>Camera · Dusty</title>
+  <link rel="stylesheet" href="/static/hardware.css">
+  <script type="module" src="/static/hardware.js"></script>
+</head>
+<body>
+  <header class="app-bar"></header>
+  <main class="workspace camera-workspace">
+    <header class="workspace-head">
+      <div><h1>Camera</h1><p id="identity" role="status">Connecting…</p></div>
+      <div class="workspace-tools"><label>Vacuum <select id="device"></select></label><button class="camera-action icon-key btn-soft" id="refresh" title="Refresh status"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-refresh"/></svg><span class="action-label">Refresh status</span></button></div>
+    </header>
+    <div class="hardware-grid">
+      <section class="card camera-card" id="camera-viewer" aria-labelledby="camera-title">
+        <div class="section-head camera-heading"><h2 id="camera-title">Live camera</h2>
+          <div class="viewer-actions">
+            <button type="button" id="stop" disabled hidden class="camera-action" title="End live view"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-stop"/></svg><span class="action-label">End live view</span></button>
+            <button type="button" id="camera-panel-toggle" aria-controls="camera-panel" aria-expanded="true" hidden class="camera-action icon-key" title="Show controls"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-panel-open"/></svg><span class="action-label">Show controls</span></button>
+            <button type="button" class="camera-action icon-key btn-soft" id="camera-fullscreen" title="Full screen"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-expand"/></svg><span class="action-label">Full screen</span></button>
+          </div></div>
+        <div class="camera-layout"><div class="camera-monitor">
+        <div class="video-stage">
+          <div class="video-placeholder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10 6-3v10l-6-3"/></svg><span id="camera-state">Camera locked</span>
+            <button type="button" id="focus-unlock" aria-controls="camera-auth" hidden class="camera-action" title="Enter pattern or PIN"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-lock"/></svg><span class="action-label">Enter pattern or PIN</span></button></div>
+          <video id="video" muted autoplay playsinline hidden></video>
+          <span id="record-clock" hidden aria-hidden="true"></span>
+        </div>
+        </div><aside class="camera-sidebar" id="camera-panel" aria-label="Camera controls">
+        <form id="preview-form">
+          <fieldset id="camera-auth">
+            <legend>Unlock live camera</legend>
+            <p class="unlock-intro">Use the same pattern or PIN you use for Remote Viewing in the Roborock app.</p>
+            <div class="seg small" role="group" aria-label="Unlock method">
+              <button type="button" id="use-pattern" class="active" aria-pressed="true">Pattern</button>
+              <button type="button" id="use-pin" aria-pressed="false">Numeric PIN</button>
+            </div>
+            <div id="pattern-panel">
+              <p id="pattern-hint">Start on the first dot of your pattern. Drag through at least four dots, or tap them in order.</p>
+              <div class="pattern-box" id="pattern-box" role="group" aria-label="Remote Viewing pattern" aria-describedby="pattern-hint">
+                <svg viewBox="0 0 3 3" aria-hidden="true"><polyline id="pattern-line" points="" /></svg>
+              </div>
+              <div class="pattern-footer"><button type="button" id="clear-pattern" disabled class="camera-action" title="Clear pattern"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-undo"/></svg><span class="action-label">Clear pattern</span></button><span id="pattern-status" role="status" aria-live="polite"></span></div>
+            </div>
+            <div id="pin-panel" hidden><label class="form-field">Remote Viewing PIN<input id="pin" type="password" inputmode="numeric" pattern="[0-9]+" autocomplete="off" disabled></label><p id="pin-status" role="status"></p></div>
+          </fieldset>
+          <div class="button-row"><button class="camera-action btn-small-primary" id="start" disabled title="Unlock &amp; start video"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-play"/></svg><span class="action-label">Unlock &amp; start video</span></button></div>
+          <p id="video-status" role="status" aria-atomic="true"></p>
+        </form>
+        <section id="camera-navigation" hidden aria-labelledby="steer-heading"><h3 id="steer-heading">Navigation</h3>
+          <div class="seg camera-modes" role="group" aria-label="Navigation mode">
+            <button type="button" id="camera-mode-cruise" aria-pressed="true" aria-controls="cruise-panel" class="camera-action" title="Cruise"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-route"/></svg><span class="action-label">Cruise</span></button>
+            <button type="button" id="camera-mode-manual" aria-pressed="false" aria-controls="manual-panel" class="camera-action" title="Manual steering"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-controller"/></svg><span class="action-label">Manual steering</span></button>
+          </div>
+          <div id="cruise-home"><div id="cruise-panel">
+            <div class="map-caption"><strong id="cruise-floor">Floor map</strong><button type="button" id="cruise-expand" aria-haspopup="dialog" disabled class="camera-action icon-key" title="Expand map"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-expand"/></svg><span class="action-label">Expand map</span></button></div>
+            <div class="cruise-map-wrap"><div class="cruise-map" id="cruise-map" role="group" tabindex="0" aria-label="Cruise destination map. Drag to pan, scroll or pinch to zoom. Use arrow keys to select a spot." hidden>
+              <div id="cruise-layer">
+              <img id="cruise-image" alt="Current floor plan. Click an open area to choose a destination, or select a room below." draggable="false">
+              <canvas id="cruise-overlay" aria-hidden="true"></canvas>
+              <div id="cruise-labels" aria-hidden="true"></div>
+              <span id="cruise-robot" title="Vacuum" hidden></span><span id="cruise-pin" title="Destination" hidden></span>
+              </div></div><p id="cruise-empty">Loading current floor…</p></div>
+            <div class="map-strip"><div class="cruise-legend"><span>Vacuum</span><span>Destination</span></div>
+              <div class="cruise-zoom" role="group" aria-label="Map zoom"><button type="button" id="cruise-minus" aria-label="Zoom out" disabled class="camera-action icon-key" title="Zoom out"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-minus"/></svg><span class="action-label">Zoom out</span></button><button type="button" id="cruise-fit" aria-label="Fit entire floor" disabled class="camera-action icon-key" title="Fit entire floor"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-fit"/></svg><span class="action-label">Fit entire floor</span></button><button type="button" id="cruise-plus" aria-label="Zoom in" disabled class="camera-action icon-key" title="Zoom in"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-plus"/></svg><span class="action-label">Zoom in</span></button></div></div>
+            <label class="form-field" for="cruise-room">Destination<select id="cruise-room"><option value="">Pick on map or choose room</option></select></label>
+            <div class="cruise-actions"><button type="button" class="camera-action btn-small-primary" id="cruise-go" disabled title="Go here"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-send"/></svg><span class="action-label">Go here</span></button>
+              <button type="button" id="cruise-stop" hidden class="camera-action" title="Stop cruise"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-stop"/></svg><span class="action-label">Stop cruise</span></button><button type="button" id="cruise-refresh" class="camera-action icon-key" title="Reload map"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-refresh"/></svg><span class="action-label">Reload map</span></button></div>
+            <p id="cruise-status" role="status"></p>
+          </div></div>
+          <div id="manual-panel" hidden>
+          <button type="button" id="camera-steering" aria-pressed="false" class="camera-action" title="Enable steering"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-controller"/></svg><span class="action-label">Enable steering</span></button>
+          <div id="camera-drive" hidden><p>Click an arrow or use the arrow keys here for one short move.</p>
+            <div class="drive-pad" role="group" aria-label="Steering directions">
+              <button type="button" data-move="forward" aria-label="Move forward">↑</button>
+              <button type="button" data-move="left" aria-label="Turn left">←</button>
+              <button type="button" data-move="back" aria-label="Move backward">↓</button>
+              <button type="button" data-move="right" aria-label="Turn right">→</button></div>
+          </div></div><div class="button-row nav-shortcuts"><button type="button" id="camera-pet" hidden class="camera-action" title="Find pet"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-paw"/></svg><span class="action-label">Find pet</span></button>
+          <button type="button" id="camera-dock" class="camera-action" title="Return to dock"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-dock"/></svg><span class="action-label">Return to dock</span></button></div>
+        </section>
+        <section class="camera-media"><h3>Audio &amp; capture</h3>
+          <div class="camera-toolbar" role="group" aria-label="Camera tools">
+            <div class="camera-tool-group" role="group" aria-label="Audio">
+            <button type="button" id="camera-listen" aria-pressed="false" disabled class="camera-action icon-key" title="Listen"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-volume-off"/></svg><span class="action-label">Listen</span></button>
+            <button type="button" id="camera-talk" aria-pressed="false" disabled class="camera-action icon-key" title="Talk"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-mic-off"/></svg><span class="action-label">Talk</span></button>
+            </div><div class="camera-tool-group" role="group" aria-label="Capture">
+            <button type="button" id="camera-photo" disabled class="camera-action icon-key" title="Save photo"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-photo"/></svg><span class="action-label">Save photo</span></button>
+            <button type="button" id="camera-record" aria-pressed="false" disabled class="camera-action" title="Record clip"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-record"/></svg><span class="action-label">Record clip</span></button>
+          </div>
+          </div>
+        </section>
+        <div class="camera-readout">
+          <div class="robot-volume">
+            <label for="robot-volume-level">Robot voice volume</label>
+            <output id="robot-volume-value" for="robot-volume-level">—</output>
+            <button type="button" class="camera-action icon-key" id="robot-volume-mute" title="Mute robot voice" aria-pressed="false" disabled><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-volume"/></svg><span class="action-label">Mute robot voice</span></button>
+            <input type="range" id="robot-volume-level" min="0" max="100" step="1" disabled>
+            <p id="robot-volume-status" role="status"></p>
+          </div>
+          <div class="capture-receipts">
+            <div><span id="clip-status" role="status"></span><a id="clip-download" hidden>Download clip again</a></div>
+            <div><span id="photo-status" role="status"></span><a id="photo-download" hidden>Download photo again</a></div>
+          </div>
+          <label class="camera-quality">Quality preset <select id="camera-quality" aria-describedby="quality-status"><option value="auto">Auto</option><option value="SD">SD</option><option value="HD" selected>HD</option><option value="FHD">Full HD</option></select></label>
+          <strong id="camera-resolution"></strong>
+          <p id="quality-status" role="status"></p>
+          <details class="camera-details"><summary>Stream details</summary><p id="camera-stats"></p></details><p id="camera-notice" role="status"></p>
+        </div></aside></div>
+        <dialog id="cruise-dialog" aria-labelledby="cruise-dialog-title"><div class="map-dialog-head"><h2 id="cruise-dialog-title">Choose a destination</h2><button type="button" id="cruise-done" class="camera-action icon-key" title="Back to camera"><svg class="i" aria-hidden="true" focusable="false"><use href="/static/camera-icons.svg#i-x"/></svg><span class="action-label">Back to camera</span></button></div></dialog>
+      </section>
+    </div>
+  </main>
+  <div id="toast" role="status"></div>
+</body>
+</html>

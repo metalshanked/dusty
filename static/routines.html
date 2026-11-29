@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" id="theme-color" content="#f4f6f9">
+  <script src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/dist/theme.js"></script>
+  <title>Routines &amp; schedules · Dusty</title>
+  <link rel="stylesheet" href="/static/routines.css">
+  <script type="module" src="/static/routines.js"></script>
+</head>
+<body>
+  <header class="app-bar"></header>
+  <main class="workspace routines-workspace">
+    <header class="workspace-head">
+      <h1>Routines &amp; schedules</h1>
+      <div class="workspace-tools">
+        <label>Vacuum <select id="vacuum"></select></label>
+        <button class="btn-soft" id="refresh" disabled>Refresh</button>
+      </div>
+    </header>
+    <p class="workspace-message" id="message" role="status" aria-live="polite">Reading routines from Roborock…</p>
+    <div class="routine-layout">
+      <aside class="card routine-library" aria-labelledby="library-title">
+        <div class="section-head"><h2 id="library-title">Your routines</h2><button type="button" id="new" class="btn-soft" disabled>+ New routine</button></div>
+        <div id="library"></div>
+        <div class="device-schedules-link"><button id="open-jobs" type="button" disabled>Device schedules</button></div>
+      </aside>
+      <form class="card routine-editor" id="editor" aria-labelledby="editor-title" hidden>
+        <fieldset id="body">
+          <div class="section-head"><h2 id="editor-title" tabindex="-1">Edit routine</h2>
+            <label class="enable-control"><input id="master" type="checkbox" checked> Routine enabled</label>
+          </div>
+          <label class="form-field">Routine name<input id="name" required maxlength="60"></label>
+          <section><div class="section-head"><h3>Cleaning steps</h3><button type="button" id="add-step">+ Add step</button></div><div id="steps"></div></section>
+          <section><div class="section-head"><h3>Recurring schedules</h3><button type="button" id="add-timer">+ Add schedule</button></div><div id="timers"></div></section>
+          <footer><button class="btn-small-primary" id="save" type="submit">Save to Roborock</button></footer>
+        </fieldset>
+      </form>
+      <section class="card routine-editor" id="jobs-panel" hidden>
+        <h2 id="jobs-title" tabindex="-1">Device schedules</h2>
+        <p>Schedules saved directly to this vacuum.</p>
+        <fieldset id="jobs"></fieldset>
+      </section>
+    </div>
+  </main>
+  <div id="toast" role="status"></div>
+</body>
+</html>
