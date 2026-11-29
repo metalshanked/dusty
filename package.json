@@ -15,7 +15,9 @@
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   },
+  "overrides": { "vosk-browser": { "uuid": "11.1.1" } },
   "dependencies": {
-    "three": "^0.160.0"
+    "three": "^0.160.0",
+    "vosk-browser": "0.0.8"
   }
 }

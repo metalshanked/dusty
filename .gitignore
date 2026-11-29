@@ -3,6 +3,7 @@ data/
 __pycache__/
 node_modules/
 static/dist/
+static/voice/
 *.log
 desktop/build/
 desktop/dist/

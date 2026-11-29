@@ -329,21 +329,22 @@ class DeviceController:
 
     # ---------- map ----------
 
-    async def map(self, since: str | None = None, img: str | None = None) -> dict[str, Any]:
+    async def map(self, since: str | None = None, img: str | None = None, *,
+                  include_images: bool = True, refresh: bool = False) -> dict[str, Any]:
         """The map. `img` is the image version the browser has; the images are left out if it matches."""
         active = self._p.status.state in CLEANING_STATES | RETURNING_STATES
         ttl = MAP_TTL_ACTIVE if active else MAP_TTL_IDLE
         now = time.monotonic()
         def needs_map() -> bool:
-            return self._map is None or self._map_floor != self._p.status.current_map or time.monotonic() - self._map_at > ttl
+            return refresh or self._map is None or self._map_floor != self._p.status.current_map or time.monotonic() - self._map_at > ttl
 
-        if self._map is not None and self._map_from_disk and self._map_floor == self._p.status.current_map:
+        if not refresh and self._map is not None and self._map_from_disk and self._map_floor == self._p.status.current_map:
             self._refresh_soon()  # just started: show the saved map while a fresh one comes in
-        elif needs_map() and now - self._map_failed_at > MAP_RETRY:
+        elif needs_map() and (refresh or now - self._map_failed_at > MAP_RETRY):
             try:
                 async with self._map_lock:
                     if needs_map():
-                        await self._refresh_map()
+                        await self._refresh_map(fresh_names=refresh)
             except Exception as err:  # noqa: BLE001 - offline or slow: show the last map there is
                 self._map_failed_at = time.monotonic()
                 if self._map is None:
@@ -358,7 +359,7 @@ class DeviceController:
         stale = self._map_from_disk or self._map_failed_at > self._map_at
         if since and since == version and not stale:
             return {"available": True, "version": version, "unchanged": True}
-        payload = self._map.as_payload(names, self._room_names, images=img != self._map.image_version)
+        payload = self._map.as_payload(names, self._room_names, images=include_images and img != self._map.image_version)
         payload["version"] = version
         payload["edit_revision"] = self.edit_revision()
         payload["available"] = True
@@ -576,7 +577,7 @@ class DeviceController:
         pin_name(self.history, await self.suspects(), self._p.status.current_map, x, y, name)
         return await self.suspects()
 
-    async def _refresh_map(self) -> None:
+    async def _refresh_map(self, *, fresh_names: bool = False) -> None:
         p = self._p
         flag = p.status.current_map
         raw = await p.map_content.rpc_channel.send_command(RoborockCommand.GET_MAP_V1)
@@ -598,7 +599,7 @@ class DeviceController:
         self._map_floor = flag
         self._map_at = time.monotonic()
         self._map_from_disk = False
-        if flag != self._room_names_flag or time.monotonic() - self._names_at > 90:
+        if fresh_names or flag != self._room_names_flag or time.monotonic() - self._names_at > 90:
             try:
                 await p.rooms.refresh()
                 labels = await self._room_reader(self.device)
@@ -606,6 +607,8 @@ class DeviceController:
                 self._names_at = time.monotonic()
                 self._room_names_flag = flag
             except RoborockException as err:
+                if fresh_names:
+                    raise
                 _LOGGER.info("Could not load room names: %s", err)
         if self._maps is None:
             try:
@@ -807,6 +810,8 @@ class DeviceController:
                 if not rooms:
                     raise ValueError("Pick at least one room")
                 repeat = int(params.get("repeat", 1))
+                if mode := params.get("mode"):
+                    await s.set_cleaning_mode(mode)
                 await send(RoborockCommand.APP_SEGMENT_CLEAN, [{"segments": rooms, "repeat": repeat}])
             case "clean_zone":
                 m = self._require_map()

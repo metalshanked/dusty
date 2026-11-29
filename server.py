@@ -14,6 +14,7 @@ import tempfile
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from dusty import __version__
 from dusty.api_tokens import ApiTokens, account_key, register_token_settings, script_route
+from dusty.assistant import CommandText, ConfirmedCommand, prepare_command
 from dusty.hardware import register_hardware
 from dusty.inbox import register_inbox
 from dusty.workflows import register_workflows
@@ -289,6 +290,11 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
     async def suspects(duid: str):
         return await (await ctrl(duid)).suspects()
 
+    @app.post("/api/devices/{duid}/assistant/preview")
+    async def command_preview(duid: str, command: CommandText):
+        plan = await prepare_command(await ctrl(duid), command.text)
+        return plan.preview()
+
     @app.post("/api/devices/{duid}/suspects/name")
     async def name_suspect(duid: str, x: int = Body(...), y: int = Body(...), name: str = Body("")):
         return await (await ctrl(duid)).name_suspect(x, y, name)
@@ -300,6 +306,15 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
             raise HTTPException(400, "Missing action")
         controller = await ctrl(duid)
         async with controller.write_lock:
+            if name == "assistant":
+                try:
+                    command = ConfirmedCommand.model_validate(body)
+                except ValueError:
+                    raise HTTPException(422, "Preview and confirm the assistant command first.") from None
+                plan = await prepare_command(controller, command.text, refresh_map=True)
+                if not secrets.compare_digest(plan.confirmation, command.confirmation):
+                    raise HTTPException(409, "The vacuum or room settings changed. Preview the command again.")
+                return await controller.action(plan.action, plan.params)
             if name in {"merge_rooms", "split_room", "save_restrictions"}:
                 await controller.check_edit_revision(body.get("revision"))
             return await controller.action(name, body)

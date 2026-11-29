@@ -14,6 +14,7 @@ import { doAction, renderActions, renderStatus, setHomePasses, setModeValue } fr
 import { logout, reconnect, refreshAuth } from "./session";
 import { loadSettings, setChoice } from "./settings";
 import { S, type EditTool, type ViewMode } from "./state";
+import "./assistant";
 import "./theme";
 
 

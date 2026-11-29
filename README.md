@@ -104,6 +104,12 @@ During playback, **Listen** plays the robot microphone and **Talk** sends audio 
 
 For manual driving, choose **Manual steering → Enable steering**, then click a direction or use the arrow keys with a direction button focused. Each input sends one short move. **End steering** releases manual control. **Return to dock** requests docking. **Find pet** appears for vacuums that advertise pet search and asks for confirmation before starting the search.
 
+## Typed and spoken commands
+
+Open **Assistant** on the Dashboard. Type **vacuum the kitchen**, **clean the kitchen**, or **return to the dock**, then select **Preview** and **Send command**. Use the exact name of one room on the active floor. **Vacuum** sets the robot to Vacuum-only mode and makes one pass. **Clean** makes one pass in the current mode.
+
+Select **Use mic** and allow microphone access to speak a command in US English. Select **Stop listening** when you finish, or let the eight-second recording end. Dusty transcribes the recording in the browser with its bundled model. Review or edit the transcript before previewing. Microphone input requires an HTTPS or localhost page and browser microphone support.
+
 ## Local API for scripts
 
 Sign in and open **Settings → Local API tokens**. Give each script a name, choose **Read only** for monitoring, then select **Create token** and copy it once. **Read and control** also allows changes such as starting a clean, saving routines or clearing the inbox. Both permissions cover device and inbox HTTP endpoints. The camera’s live stream and account management use the interactive app.
@@ -138,6 +144,8 @@ print(robot["name"], status["state"], status["battery"], "%")
 ```
 
 ## Development
+
+Docker and desktop packaging prepare the pinned English speech model automatically. When running directly from source, run `python tools/prepare_voice.py static/voice/model.tar.gz` to enable voice.
 
 New device features can reuse the selected robot’s controller in `robot.py` and the existing authenticated API. Related routes live in feature modules such as `dusty/workflows.py` and `dusty/hardware.py`. Check the device’s reported capabilities before showing a new control, and test its request and response with a fixture. New Roborock firmware features need explicit support in Dusty or its Python SDK.
 

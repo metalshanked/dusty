@@ -96,6 +96,7 @@
                   <button data-tool="goto" aria-pressed="false" aria-label="Go to" title="Send robot to a spot"><svg class="i"><use href="#i-target"/></svg><span>Go to</span></button>
                 </div>
                 <button class="btn-soft" data-act="edit-start" aria-label="Edit map" title="Invisible walls, no-go zones and rooms"><svg class="i"><use href="#i-pencil"/></svg><span>Edit map</span></button>
+                <button class="btn-soft btn-secondary" id="open-assistant" type="button" aria-label="Assistant" title="Type or speak a command"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span>Assistant</span></button>
               </div>
               <div class="head-tools" id="head-edit" hidden>
                 <div class="seg small" id="edit-modes" role="group" aria-label="What to edit">
@@ -187,6 +188,32 @@
     </div>
   </div>
 
+  <dialog class="card assistant-dialog" id="assistant-dialog" aria-labelledby="assistant-title">
+    <div class="section-head">
+      <h2 id="assistant-title"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg> Assistant</h2>
+      <button class="btn-soft btn-secondary" type="button" id="assistant-close" aria-label="Close Assistant"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="assistant-form">
+      <label for="assistant-text">Command</label>
+      <input class="field" id="assistant-text" maxlength="160" autocomplete="off" required placeholder="Vacuum the kitchen" autofocus>
+      <div class="assistant-tools">
+        <button class="btn-soft btn-secondary" id="assistant-voice" type="button">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3"/></svg>
+          <span>Use mic</span>
+        </button>
+        <button class="btn-small-primary" id="assistant-preview" type="submit">Preview</button>
+      </div>
+      <p class="assistant-hint">Try “vacuum the kitchen” or “return to the dock”. Voice uses local US English recognition.</p>
+    </form>
+    <div class="assistant-plan" id="assistant-plan" hidden>
+      <div>
+        <strong id="assistant-plan-title"></strong>
+        <p id="assistant-plan-detail"></p>
+      </div>
+      <button class="btn-small-primary" id="assistant-send" type="button">Send command</button>
+    </div>
+    <p class="workspace-message" id="assistant-message" role="status" aria-live="polite"></p>
+  </dialog>
   <div id="update-banner" class="update-banner" role="status" hidden>
     <svg class="i"><use href="#i-info"/></svg>
       <span><b>Dusty was updated.</b> Restart the desktop app or its Docker container to finish.</span>

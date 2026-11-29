@@ -11,6 +11,9 @@
 !suspects.py
 !LICENSE
 !NOTICE
+!VOSK-LICENSE
+!tools/
+!tools/prepare_voice.py
 !dusty/
 !dusty/*.py
 !web/

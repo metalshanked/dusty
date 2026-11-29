@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import urllib.request
@@ -43,9 +44,11 @@ def stage(target, output):
         subprocess.run(["uv", "pip", "install", "--python-version", PYTHON, "--python-platform", platform,
                         "--target", str(payload / "deps"), "--link-mode", "copy",
                         "-r", str(DESKTOP / "requirements.lock")], check=True)
-        for name in ["server.py", "robot.py", "maprender.py", "history.py", "suspects.py", "LICENSE", "NOTICE"]:
+        for name in ["server.py", "robot.py", "maprender.py", "history.py", "suspects.py", "LICENSE", "NOTICE", "VOSK-LICENSE"]:
             shutil.copy2(PROJECT / name, payload / name)
         shutil.copy2(DESKTOP / "service.py", payload)
+        subprocess.run([sys.executable, str(PROJECT / "tools/prepare_voice.py"),
+                        str(payload / "static/voice/model.tar.gz")], check=True)
         shutil.copy2(PROJECT / "node_modules/three/LICENSE", payload / "THREE-LICENSE")
         # Electron starts service.py directly. Wheel console launchers can embed the build host's interpreter path.
         for name in ("bin", "Scripts"):

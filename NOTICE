@@ -20,3 +20,8 @@ https://github.com/pponce/homebridge-roborock-matter-plus
 
 python-roborock is distributed under Apache-2.0, with its license included
 in the installed Python package.
+
+Local speech recognition uses Ciaran O'Reilly's vosk-browser and the Vosk
+small US English model from Alpha Cephei. Both are distributed under
+Apache-2.0. See VOSK-LICENSE, https://github.com/ccoreilly/vosk-browser,
+and https://alphacephei.com/vosk/models.

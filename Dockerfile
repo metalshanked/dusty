@@ -20,7 +20,9 @@ RUN apk upgrade --no-cache \
 COPY *.py ./
 COPY dusty ./dusty
 COPY static ./static
-COPY LICENSE NOTICE /app/licenses/
+COPY LICENSE NOTICE VOSK-LICENSE /app/licenses/
+COPY tools/prepare_voice.py ./tools/
+RUN python tools/prepare_voice.py static/voice/model.tar.gz
 COPY --from=frontend /ui/node_modules/three/LICENSE /app/licenses/THREE-LICENSE
 COPY --from=frontend /ui/static/dist ./static/dist
 USER dusty

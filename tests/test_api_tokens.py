@@ -1,3 +1,4 @@
+import asyncio
 import http.client
 import json
 import socket
@@ -18,6 +19,10 @@ class FixtureService:
     def __init__(self, _):
         self.session = None
         self.email = None
+        self.write_lock = asyncio.Lock()
+        self.commands = []
+        self.floor = 0
+        self.map_revision = "initial"
 
     async def start(self): pass
     async def stop(self): pass
@@ -48,8 +53,18 @@ class FixtureService:
     async def controller(self, duid):
         return self
 
-    async def status(self):
-        return {"state": "charging", "battery": 96}
+    async def status(self, force=False):
+        return {"duid": "fixture", "name": "Saros 20", "state": "charging", "phase": "docked",
+                "connected": True, "battery": 96, "map_flag": self.floor,
+                "mode": {"cleaning": "vac_and_mop", "cleaning_options": ["vacuum", "vac_and_mop"]}}
+
+    async def map(self, since=None, img=None, *, include_images=True, refresh=False):
+        return {"available": True, "current_map": self.floor, "maps": [], "edit_revision": self.map_revision,
+                "rooms": [{"id": 16, "name": "Kitchen"}]}
+
+    async def action(self, name, params):
+        self.commands.append((name, params))
+        return {"queued": self.commands[-1]}
 
 
 class TokensTest(unittest.TestCase):
@@ -149,3 +164,26 @@ class TokensTest(unittest.TestCase):
             self.assertIsNone(store.resolve("Bearer "+wrong))
         with patch("time.time", return_value=1000+LIFETIME):
             self.assertIsNone(store.resolve("Bearer "+token))
+
+    def test_assistant_previews_then_runs_only_the_confirmed_action(self):
+        owner = self.login()
+        base = "/api/devices/fixture"
+        preview = base + "/assistant/preview"
+        action = base + "/action"
+        read = self.call("POST", "/api/settings/tokens", cookie=owner, body={"name": "Monitor"})[1]["token"]
+        self.assertEqual(self.call("POST", preview, token=read, body={"text": "vacuum kitchen"})[0], 403)
+        self.assertEqual(self.call("POST", preview, cookie=owner, body={"text": "vacuum kitchen and hallway"})[0], 400)
+        self.assertEqual(self.call("POST", action, cookie=owner, body={"action": "assistant", "text": "dock"})[0], 422)
+        result, plan, _ = self.call("POST", preview, cookie=owner, body={"text": "Please vacuum the Kitchen!"})
+        self.assertEqual(result, 200)
+        self.assertEqual(plan["title"], "Vacuum Kitchen")
+        body = {"action": "assistant", "text": "return to the dock", "confirmation": plan["confirmation"]}
+        self.assertEqual(self.call("POST", action, cookie=owner, body=body)[0], 409)
+        body["text"] = "vacuum kitchen"
+        result, reply, _ = self.call("POST", action, cookie=owner, body=body)
+        self.assertEqual(result, 200)
+        self.assertEqual(reply["queued"], ["clean_rooms", {"mode": "vacuum", "repeat": 1, "rooms": [16]}])
+        result, plan, _ = self.call("POST", preview, cookie=owner, body={"text": "return to the dock"})
+        self.assertEqual(result, 200)
+        body = {"action": "assistant", "text": "return to the dock", "confirmation": plan["confirmation"]}
+        self.assertEqual(self.call("POST", action, cookie=owner, body=body)[1]["queued"], ["dock", {}])

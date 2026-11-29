@@ -27,7 +27,7 @@
       "category": "public.app-category.utilities",
       "icon": "assets/dusty.icns",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Dusty uses your microphone when you select Talk in the robot camera.",
+        "NSMicrophoneUsageDescription": "Dusty uses your microphone when you speak a command or select Talk in the robot camera.",
         "NSLocalNetworkUsageDescription": "Dusty connects to your vacuum on your home network for maps, controls and live video."
       }
     }
