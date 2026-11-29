@@ -1,4 +1,5 @@
 // The Settings tab.
+import "./tokens";
 
 import { api, devicePath } from "./api";
 import { $, $opt, errorMessage, esc, fmtArea, fmtDuration, fmtWhen, human, icon, toast } from "./dom";

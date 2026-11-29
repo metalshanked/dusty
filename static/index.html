@@ -150,6 +150,24 @@
       <section id="tab-settings" hidden>
         <h2 class="pane-title">Settings</h2>
         <p><a href="/compatibility">Model compatibility</a></p>
+        <details class="card token-card" id="local-api">
+          <summary>Local API tokens</summary>
+          <p>Connect scripts and apps to Dusty on this computer. Give each integration its own token.</p>
+          <div>API address <code id="token-address"></code></div>
+          <form id="token-form">
+            <label>Token name<input name="name" required maxlength="64" placeholder="e.g. Morning status"></label>
+            <label>Permissions<select name="access"><option value="read">Read only</option><option value="control">Read and control</option></select></label>
+            <button class="btn-soft" type="submit">Create token</button>
+          </form>
+          <p class="muted">Tokens expire after 90 days. Signing out revokes all tokens for this installation.</p>
+          <div id="token-reveal" hidden>
+            <label>Copy your token now<input id="token-value" readonly autocomplete="off" spellcheck="false"></label>
+            <button class="btn-soft" type="button" id="copy-token">Copy</button>
+            <button class="btn-soft" type="button" id="hide-token">Done</button>
+          </div>
+          <p id="token-feedback" role="status"></p>
+          <ul id="token-list" aria-label="Active API tokens"></ul>
+        </details>
         <div class="settings-grid" id="settings"></div>
       </section>
     </main>

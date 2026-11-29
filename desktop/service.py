@@ -19,8 +19,14 @@ import uvicorn
 
 
 def private_app(app, secret):
+    from dusty.api_tokens import script_route
+
     async def protected(scope, receive, send):
         if scope["type"] in {"http", "websocket"}:
+            if (scope["type"] == "http" and script_route(scope["path"])
+                    and any(k == b"authorization" and v.lower().startswith(b"bearer ") for k, v in scope["headers"])):
+                # The shared API verifies the bearer credential and its permissions.
+                return await app(scope, receive, send)
             cookies = SimpleCookie()
             try:
                 for key, value in scope["headers"]:

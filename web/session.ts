@@ -124,6 +124,7 @@ $("#change-email").addEventListener("click", () => {
 export async function logout(): Promise<void> {
   const ok = confirm(
     "Sign out of your Roborock account on this computer?\n\n" +
+      "This also revokes this installation’s local API tokens. " +
       "Signing back in needs a new code by email, and Roborock only sends a few an hour. " +
       "If the robot isn't responding, try Reconnect instead.",
   );
@@ -155,7 +156,8 @@ export function centerMsg(html: string | null): void {
   el.hidden = !html;
   el.innerHTML = html || "";
   $("#tab-home").hidden = !!html || S.tab !== "home";
-  $("#tab-settings").hidden = !!html || S.tab !== "settings";
+  $("#tab-settings").hidden = S.tab !== "settings";
+  $("#settings").hidden = !!html;
 }
 
 async function loadDevices(): Promise<void> {

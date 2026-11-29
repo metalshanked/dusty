@@ -13,6 +13,7 @@ from typing import Any
 import tempfile
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from dusty import __version__
+from dusty.api_tokens import ApiTokens, account_key, register_token_settings, script_route
 from dusty.hardware import register_hardware
 from dusty.inbox import register_inbox
 from dusty.workflows import register_workflows
@@ -38,6 +39,7 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
     pending_until = 0.0
     expires = 0
     saved = RememberedSession(data_dir / "remembered-session.bin")
+    api_tokens = ApiTokens(data_dir)
     lan_ip = os.environ.get("DUSTY_LAN_IP")
     allowed_hosts = ["127.0.0.1", "localhost", "[::1]"]
     if lan_ip:
@@ -53,22 +55,62 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
         response.set_cookie("dusty_owner", token, httponly=True, samesite="strict",
                             secure=request.url.scheme == "https", max_age=max_age)
 
+    async def expire_browser():
+        nonlocal owner, expires, pending_until
+        if (expires and time.time() >= expires) or (pending_until and time.monotonic() >= pending_until):
+            if expires:
+                saved.clear()
+            await service.logout()
+            owner, expires, pending_until = None, 0, 0
+
+    async def connect_session(session):
+        if service.auth_state()["logged_in"] and account_key(service.session_for_storage()) == account_key(session):
+            return
+        await service.restore_session(session)
+
     async def resume_browser(request):
         nonlocal owner, expires, pending_until
         async with login_lock:
-            if (expires and time.time() >= expires) or (pending_until and time.monotonic() >= pending_until):
-                if expires:
-                    saved.clear()
-                await service.logout()
-                owner, expires, pending_until = None, 0, 0
-            if service.auth_state()["logged_in"] or owns_session(request):
+            await expire_browser()
+            if owner is not None and (service.auth_state()["logged_in"] or owns_session(request)):
                 return
             token = request.cookies.get("dusty_owner", "")
             record = saved.load(token)
             if record:
-                expires, session = record
+                until, session = record
+                await connect_session(session)
+                expires = until
                 owner, pending_until = token, 0
-                await service.restore_session(session)
+
+    def owner_session(request):
+        if not owns_session(request) or not service.auth_state()["logged_in"]:
+            raise HTTPException(403, "Sign in to Dusty to manage local API tokens.")
+        return service.session_for_storage()
+
+    async def script_request(request, call_next, authorization):
+        # Keep account replacement and revocation serialized with the authenticated call.
+        async with login_lock:
+            grant = api_tokens.resolve(authorization)
+            if grant is None:
+                return JSONResponse({"detail": "Invalid, expired or revoked API token."}, status_code=401,
+                                    headers={"WWW-Authenticate": "Bearer"})
+            access, session = grant
+            if not script_route(request.url.path) or (request.method != "GET" and access != "control"):
+                return JSONResponse({"detail": "This token does not grant access to this operation."}, status_code=403)
+            await expire_browser()
+            if pending_until:
+                return JSONResponse({"detail": "Browser sign-in is in progress. Retry shortly."}, status_code=409)
+            if owner is not None and account_key(service.session_for_storage()) != account_key(session):
+                return JSONResponse({"detail": "This token belongs to a different account."}, status_code=403)
+            try:
+                await connect_session(session)
+                if service.auth_state().get("error"):
+                    await service.reconnect()
+                    if service.auth_state().get("error"):
+                        raise ValueError("Roborock connection unavailable")
+            except (RoborockException, TimeoutError, ValueError):
+                return JSONResponse({"detail": "Roborock could not reconnect. Check your connection and sign-in."}, status_code=503)
+            return await call_next(request)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -91,12 +133,22 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
             return JSONResponse({"detail": "Use the HTTPS address on your LAN."}, status_code=403)
         if origin and origin != str(request.base_url).rstrip("/"):
             return JSONResponse({"detail": "Use the local Dusty page."}, status_code=403)
+        authorization = request.headers.get("authorization")
+        management = request.url.path == "/api/settings/tokens" or request.url.path.startswith("/api/settings/tokens/")
+        if (management or authorization is not None) and request.url.path.startswith("/api/"):
+            if request.url.hostname not in {"localhost", "127.0.0.1", "::1"} or (lan_ip and request.url.scheme == "https"):
+                return JSONResponse({"detail": "Use the local Dusty address for API tokens."}, status_code=403)
+            if authorization is not None:
+                response = await script_request(request, call_next, authorization)
+                response.headers["Cache-Control"] = "no-store"
+                return response
         if request.url.path.startswith("/api/") and not owns_session(request):
             await resume_browser(request)
         if request.url.path.startswith("/api/") and not owns_session(request):
-            can_pair = request.url.path == "/api/auth/code" and not service.auth_state()["logged_in"] and (owner is None or time.monotonic() > pending_until)
+            can_pair = request.url.path == "/api/auth/code" and (owner is None or
+                       (not service.auth_state()["logged_in"] and time.monotonic() > pending_until))
             if not can_pair:
-                if request.url.path == "/api/auth" and owner is None:
+                if request.url.path == "/api/auth" and owner is None and not service.auth_state()["logged_in"]:
                     return JSONResponse({**service.auth_state(), "restart_needed": False}, headers={"Cache-Control": "no-store"})
                 if request.url.path == "/api/auth":
                     return JSONResponse({"logged_in": False, "demo": False, "code_sent": False}, headers={"Cache-Control": "no-store"})
@@ -136,6 +188,7 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
     register_hardware(app, service, ctrl, lambda ws: owns_session(ws) and service.auth_state()["logged_in"], data_dir)
     register_workflows(app, service, ctrl)
     register_inbox(app, service)
+    register_token_settings(app, api_tokens, owner_session, login_lock)
 
     @app.get("/health")
     async def health():
@@ -149,10 +202,12 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
     async def request_code(request: Request, response: Response, email: str = Body(..., embed=True), send: bool = Body(True, embed=True), region: str = Body("auto", embed=True)):
         nonlocal owner, pending_until
         async with login_lock:
-            if service.auth_state()["logged_in"]:
+            if owner is not None and service.auth_state()["logged_in"]:
                 raise HTTPException(409, "Sign out before connecting another account.")
             if owner and time.monotonic() <= pending_until and not owns_session(request):
                 raise HTTPException(409, "Another browser is signing in.")
+            if owner is None and service.auth_state()["logged_in"]:
+                await service.logout()
             await service.request_code(email, send, region)
             owner = secrets.token_urlsafe(32)
             pending_until = time.monotonic() + 600
@@ -167,6 +222,7 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
             if not owns_session(request):
                 raise HTTPException(403, "Request a sign-in code in this browser.")
             await service.login(code)
+            api_tokens.on_account_change(keep=account_key(service.session_for_storage()))
             token = secrets.token_urlsafe(32)
             try:
                 if remember:
@@ -194,6 +250,7 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
             if not owns_session(request):
                 raise HTTPException(403, "Sign out in the browser that owns this session.")
             if service.auth_state()["logged_in"]:
+                api_tokens.on_account_change()
                 saved.clear()
             await service.logout()
             owner, expires, pending_until = None, 0, 0

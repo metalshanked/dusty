@@ -104,7 +104,42 @@ During playback, **Listen** plays the robot microphone and **Talk** sends audio 
 
 For manual driving, choose **Manual steering → Enable steering**, then click a direction or use the arrow keys with a direction button focused. Each input sends one short move. **End steering** releases manual control. **Return to dock** requests docking. **Find pet** appears for vacuums that advertise pet search and asks for confirmation before starting the search.
 
+## Local API for scripts
+
+Sign in and open **Settings → Local API tokens**. Give each script a name, choose **Read only** for monitoring, then select **Create token** and copy it once. **Read and control** also allows changes such as starting a clean, saving routines or clearing the inbox. Both permissions cover device and inbox HTTP endpoints. The camera’s live stream and account management use the interactive app.
+
+Send the token in the `Authorization: Bearer` header. Tokens work after a restart with the same data volume. They expire after 90 days, and Roborock must still accept the saved account session. Select **Revoke** beside a token to disable it immediately. Explicitly signing out revokes the installation’s tokens, as does signing into a different account. Closing the browser or desktop window keeps them.
+
+This Python example prints the state and battery for your Saros 20. It prompts privately for a token or reads `DUSTY_TOKEN` from your environment. For the desktop app, keep Dusty open and set `DUSTY_URL` to the API address shown in Settings. Each installation manages its own tokens.
+
+```python
+import json
+import os
+from getpass import getpass
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+base = os.getenv("DUSTY_URL", "http://127.0.0.1:8765").rstrip("/")
+token = os.getenv("DUSTY_TOKEN") or getpass("Dusty API token: ")
+
+def get(path):
+    request = Request(base + path, headers={"Authorization": "Bearer " + token})
+    with urlopen(request, timeout=45) as response:
+        return json.load(response)
+
+devices = get("/api/devices")
+matches = [d for d in devices if d["supported"] and
+           (d["name"].casefold() == "saros 20" or d["model"] == "roborock.vacuum.a288")]
+if len(matches) != 1:
+    raise SystemExit("Choose your vacuum by its duid from /api/devices.")
+robot = matches[0]
+status = get("/api/devices/" + quote(robot["duid"], safe="") + "/status")
+print(robot["name"], status["state"], status["battery"], "%")
+```
+
 ## Development
+
+New device features can reuse the selected robot’s controller in `robot.py` and the existing authenticated API. Related routes live in feature modules such as `dusty/workflows.py` and `dusty/hardware.py`. Check the device’s reported capabilities before showing a new control, and test its request and response with a fixture. New Roborock firmware features need explicit support in Dusty or its Python SDK.
 
 The Docker build type-checks and bundles the TypeScript dashboard. The camera test uses ordinary browser JavaScript. FastAPI serves both from port 8765. Run the regression tests against the built image from the project directory with:
 
