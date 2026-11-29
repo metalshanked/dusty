@@ -21,7 +21,7 @@ TARGETS = {
 }
 
 
-def stage(target, output):
+def stage(target, output, *, voice):
     platform, digest = TARGETS[target]
     if output.exists():
         raise SystemExit(f"Choose an empty build destination. A previous build exists at {output}.")
@@ -47,8 +47,9 @@ def stage(target, output):
         for name in ["server.py", "robot.py", "maprender.py", "history.py", "suspects.py", "LICENSE", "NOTICE", "VOSK-LICENSE"]:
             shutil.copy2(PROJECT / name, payload / name)
         shutil.copy2(DESKTOP / "service.py", payload)
-        subprocess.run([sys.executable, str(PROJECT / "tools/prepare_voice.py"),
-                        str(payload / "static/voice/model.tar.gz")], check=True)
+        if voice:
+            subprocess.run([sys.executable, str(PROJECT / "tools/prepare_voice.py"),
+                            str(payload / "static/voice/model.tar.gz")], check=True)
         shutil.copy2(PROJECT / "node_modules/three/LICENSE", payload / "THREE-LICENSE")
         # Electron starts service.py directly. Wheel console launchers can embed the build host's interpreter path.
         for name in ("bin", "Scripts"):
@@ -68,5 +69,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=TARGETS)
     parser.add_argument("--output", type=Path, default=DESKTOP / "build/backend")
+    parser.add_argument("--typed-only", action="store_true", help="Omit the offline microphone model.")
     args = parser.parse_args()
-    stage(args.target, args.output.resolve())
+    stage(args.target, args.output.resolve(), voice=not args.typed_only)

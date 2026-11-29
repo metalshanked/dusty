@@ -18,9 +18,10 @@ const voice = $<HTMLButtonElement>("#assistant-voice");
 const voiceLabel = $("span", voice);
 const panel = $("#assistant-plan");
 const feedback = $("#assistant-message");
-const micAvailable = window.isSecureContext && typeof navigator.mediaDevices?.getUserMedia === "function"
+const supportsMic = window.isSecureContext && typeof navigator.mediaDevices?.getUserMedia === "function"
   && typeof MediaRecorder === "function" && typeof OfflineAudioContext === "function"
   && typeof Worker === "function" && typeof WebAssembly === "object";
+let micAvailable = false;
 let plan: (Preview & { text: string; duid: string }) | null = null;
 let voiceSession: AbortController | null = null;
 let stopAudio: (() => void) | null = null;
@@ -45,7 +46,7 @@ function controls() {
 
 $("#open-assistant").onclick = () => {
   dialog.showModal();
-  notice(micAvailable ? "" : "Microphone input is unavailable here. You can type a command.");
+  notice();
 };
 $("#assistant-close").onclick = () => dialog.close();
 dialog.addEventListener("close", () => {
@@ -56,6 +57,15 @@ dialog.addEventListener("close", () => {
 });
 field.addEventListener("input", () => { clearPreview(); notice(); });
 controls();
+
+if (supportsMic) {
+  fetch("/static/voice/model.tar.gz", { method: "HEAD" }).then(response => {
+    micAvailable = response.ok && Number(response.headers.get("Content-Length")) > 0;
+    voice.hidden = !micAvailable;
+    $("#assistant-voice-hint").hidden = !micAvailable;
+    controls();
+  }).catch(() => {});
+}
 
 form.onsubmit = async event => {
   event.preventDefault();

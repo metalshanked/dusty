@@ -5,7 +5,7 @@ import sys
 from playwright.sync_api import expect, sync_playwright
 
 
-def check(base, microphone=None):
+def check(base, microphone=None, typed_only=False):
     with sync_playwright() as pw:
         chrome_args = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
                        "--use-file-for-fake-audio-capture=" + microphone] if microphone else []
@@ -39,9 +39,13 @@ def check(base, microphone=None):
 
         page.route("**/api/devices/sample/assistant/preview", preview)
         page.route("**/api/devices/sample/action", send)
+        if typed_only:
+            page.route("**/static/voice/model.tar.gz", lambda route: route.fulfill(status=404))
         page.goto(base)
         page.get_by_role("button", name="Assistant", exact=True).click()
         dialog = page.get_by_role("dialog", name="Assistant")
+        if typed_only:
+            expect(dialog.get_by_role("button", name="Use mic")).to_be_hidden()
         command = dialog.get_by_role("textbox", name="Command")
         command.fill("vacuum the kitchen")
         command.press("Enter")
@@ -80,4 +84,5 @@ def check(base, microphone=None):
 
 
 if __name__ == "__main__":
-    check(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    microphone = sys.argv[2] if len(sys.argv) > 2 else None
+    check(sys.argv[1], microphone, typed_only=microphone is None)

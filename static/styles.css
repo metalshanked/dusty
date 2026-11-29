@@ -1142,7 +1142,8 @@ details[open] > .control-row .control-chevron { transform: rotate(90deg); }
 .assistant-dialog h2 svg { color: var(--primary); width: 19px; height: 19px; }
 .assistant-dialog form { margin-top: 14px; }
 .assistant-dialog label { display: block; color: var(--muted); font-weight: 650; font-size: 13px; }
-.assistant-tools { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.assistant-tools { display: flex; gap: 8px; margin-top: 10px; }
+.assistant-tools [type="submit"] { margin-inline-start: auto; }
 .assistant-dialog .btn-small-primary { min-height: 36px; border-radius: var(--radius-sm); }
 .assistant-hint, .assistant-plan p { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
 .assistant-plan {

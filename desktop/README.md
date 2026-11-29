@@ -15,4 +15,6 @@ npm run dist
 
 The installer or Mac app ZIP appears in `desktop/dist`. The packaging command uses the native architecture of the build host. A new stage requires an empty `desktop/build/backend` destination. To update locked Python dependencies after changing the shared requirements, run `uv pip compile --universal --python-version 3.13 --no-annotate --no-header desktop/requirements.in -o desktop/requirements.lock` from the project root.
 
+Pass `--typed-only` to `desktop/stage.py` when packaging Dusty without the Assistant microphone. This omits the offline speech model. The camera’s existing audio controls are independent.
+
 To test a packaged build, run `uv run --with playwright python desktop/smoke.py PATH_TO_EXECUTABLE` from the root. Use the installed Dusty.exe on Windows or Dusty.app/Contents/MacOS/Dusty on macOS. The test uses a temporary profile, checks the real packaged UI and backend, enters fullscreen, and verifies that closing the window releases the local listener. It needs a graphical session. Robot commands and Roborock sign-in require a separate hardware test.

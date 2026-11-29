@@ -197,13 +197,13 @@
       <label for="assistant-text">Command</label>
       <input class="field" id="assistant-text" maxlength="160" autocomplete="off" required placeholder="Vacuum the kitchen" autofocus>
       <div class="assistant-tools">
-        <button class="btn-soft btn-secondary" id="assistant-voice" type="button">
+        <button class="btn-soft btn-secondary" id="assistant-voice" type="button" hidden>
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3"/></svg>
           <span>Use mic</span>
         </button>
         <button class="btn-small-primary" id="assistant-preview" type="submit">Preview</button>
       </div>
-      <p class="assistant-hint">Try “vacuum the kitchen” or “return to the dock”. Voice uses local US English recognition.</p>
+      <p class="assistant-hint">Try “vacuum the kitchen” or “return to the dock”. <span id="assistant-voice-hint" hidden>Voice uses local US English recognition.</span></p>
     </form>
     <div class="assistant-plan" id="assistant-plan" hidden>
       <div>

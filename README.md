@@ -108,7 +108,7 @@ For manual driving, choose **Manual steering → Enable steering**, then click a
 
 Open **Assistant** on the Dashboard. Type **vacuum the kitchen**, **clean the kitchen**, or **return to the dock**, then select **Preview** and **Send command**. Use the exact name of one room on the active floor. **Vacuum** sets the robot to Vacuum-only mode and makes one pass. **Clean** makes one pass in the current mode.
 
-Select **Use mic** and allow microphone access to speak a command in US English. Select **Stop listening** when you finish, or let the eight-second recording end. Dusty transcribes the recording in the browser with its bundled model. Review or edit the transcript before previewing. Microphone input requires an HTTPS or localhost page and browser microphone support.
+On builds that bundle the offline speech model, select **Use mic** and allow microphone access to speak a command in US English. Select **Stop listening** when you finish, or let the eight-second recording end. Dusty transcribes the recording in the browser. Review or edit the transcript before previewing. Microphone input requires an HTTPS or localhost page and browser microphone support.
 
 ## Local API for scripts
 
