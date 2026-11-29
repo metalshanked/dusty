@@ -105,5 +105,5 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/dusty-smoke-venv"
           python="$RUNNER_TEMP/dusty-smoke-venv/bin/python"
-          "$python" -m pip --disable-pip-version-check -q install playwright==1.58.2
+          "$python" -m pip --disable-pip-version-check -q install playwright==1.65.2
           "$python" desktop/smoke.py "$RUNNER_TEMP/dusty-mac/Dusty.app/Contents/MacOS/Dusty"
