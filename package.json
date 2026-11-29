@@ -1,7 +1,7 @@
 {
   "name": "dusty-web",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.0",
   "description": "Local web app for controlling a Roborock vacuum (UI sources)",
   "type": "module",
   "scripts": {

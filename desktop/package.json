@@ -1,7 +1,7 @@
 {
   "name": "dusty",
   "productName": "Dusty",
-  "version": "0.1.2",
+  "version": "0.1.0",
   "description": "Desktop controls for compatible Roborock vacuums",
   "author": "Dusty contributors",
   "license": "MIT",

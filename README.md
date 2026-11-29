@@ -10,12 +10,12 @@ From this repository’s **Releases** page, choose the Windows x64 installer, th
 
 Open **Check model compatibility** on the sign-in screen, or **Settings → Model compatibility**. Search by retail name, store, or model ID. After sign-in the guide also shows the controller detected for each device on your Roborock account. The same guide ships with the web, Windows and Mac apps.
 
-| Model or family | Evidence for Dusty 0.1.2 |
+| Model or family | Evidence for Dusty 0.1.0 |
 | --- | --- |
 | Saros 20, `roborock.vacuum.a288` | Maps and live video verified. |
 | Original Q Revo / Qrevo (P10), S4 Max, S5 Max, S6, S7, S8, Q5, Q7, Q7 Max and Q8 Max | Listed by python-roborock. Individual Dusty features still need testing on these models. |
 | Costco QX Revo, Plus, Ultra, Ultra 2, Arc and MAX | Dusty hardware testing is pending for all six. Owners have reported Plus as a168, MAX as a294 and Ultra 2 as a298. Search “Costco” and expand **Roborock app features** beside the exact retail name. |
-| B01 variants, including reported Q7 M5+ and Q7 TF+ units | Dusty 0.1.2 uses the SDK's V1 vacuum controls. B01 controls are unsupported. |
+| B01 variants, including reported Q7 M5+ and Q7 TF+ units | Dusty 0.1.0 uses the SDK's V1 vacuum controls. B01 controls are unsupported. |
 | Other regional models or bundles | Look up the exact model in the directory. An unlisted vacuum can still work when the SDK detects the supported controls. Maps, dock functions, room editing, recurring schedules and camera features depend on the hardware and firmware. |
 
 The offline [model directory](static/models.json) draws retail names from [Roborock US](https://help.roborock.com/us/), [Roborock Germany](https://help.roborock.com/de/) and [Costco](https://www.costco.com/opt/robot-vacuums). SDK evidence comes from the [library's device list](https://python-roborock.readthedocs.io/en/latest/supported_devices.html) and the model constants in [python-roborock 7.33.0](https://pypi.org/project/python-roborock/7.33.0/). Additional retail IDs are attributed to [community device reports](https://github.com/Python-roborock/local_roborock_server/blob/main/docs/tested_vacuums.md). Coverage was reviewed on November 29, 2026.
@@ -32,12 +32,12 @@ The initial desktop builds are for testing. The Windows installer has no publish
 
 ## Run the web app with Docker
 
-The supplied Linux x64 image can be loaded with `docker load -i Dusty-0.1.2-docker-linux-amd64.tar.gz`. If you build from source, use the build command below. Run one container on the Docker host.
+The supplied Linux x64 image can be loaded with `docker load -i Dusty-0.1.0-docker-linux-amd64.tar.gz`. If you build from source, use the build command below. Run one container on the Docker host.
 
 ```powershell
 # Run from the Dusty project directory
-docker build -t dusty:0.1.2 .
-docker run -d --name dusty -p 127.0.0.1:8765:8765 --mount type=volume,source=dusty_data,target=/data dusty:0.1.2
+docker build -t dusty:0.1.0 .
+docker run -d --name dusty -p 127.0.0.1:8765:8765 --mount type=volume,source=dusty_data,target=/data dusty:0.1.0
 ```
 
 Open **http://127.0.0.1:8765** on the Docker host. If the container already exists, use `docker start dusty`. Sign in with the email code from Roborock, then select your vacuum. The robot and host need their normal access to Roborock.
@@ -50,9 +50,9 @@ Set `$lanIp` to the Docker host's private IPv4 address. A DHCP reservation keeps
 
 ```powershell
 $lanIp = '192.168.1.20' # Replace with the host's LAN address.
-docker build -t dusty:0.1.2 .
-docker run --rm --network none --mount type=volume,source=dusty_tls,target=/run/dusty-tls --entrypoint python dusty:0.1.2 -m dusty.lan $lanIp
-docker run -d --name dusty -e "DUSTY_LAN_IP=$lanIp" -p 127.0.0.1:8765:8765 -p "${lanIp}:8766:8766" --mount type=volume,source=dusty_data,target=/data --mount type=volume,source=dusty_tls,target=/run/dusty-tls,readonly dusty:0.1.2
+docker build -t dusty:0.1.0 .
+docker run --rm --network none --mount type=volume,source=dusty_tls,target=/run/dusty-tls --entrypoint python dusty:0.1.0 -m dusty.lan $lanIp
+docker run -d --name dusty -e "DUSTY_LAN_IP=$lanIp" -p 127.0.0.1:8765:8765 -p "${lanIp}:8766:8766" --mount type=volume,source=dusty_data,target=/data --mount type=volume,source=dusty_tls,target=/run/dusty-tls,readonly dusty:0.1.0
 docker cp dusty:/run/dusty-tls/identity/Dusty-LAN.cer .
 ```
 
@@ -109,7 +109,7 @@ For manual driving, choose **Manual steering → Enable steering**, then click a
 The Docker build type-checks and bundles the TypeScript dashboard. The camera test uses ordinary browser JavaScript. FastAPI serves both from port 8765. Run the regression tests against the built image from the project directory with:
 
 ```powershell
-docker run --rm --mount "type=bind,source=$((Get-Location).Path)\tests,target=/tests,readonly" --entrypoint python dusty:0.1.2 -m unittest discover -s /tests -v
+docker run --rm --mount "type=bind,source=$((Get-Location).Path)\tests,target=/tests,readonly" --entrypoint python dusty:0.1.0 -m unittest discover -s /tests -v
 ```
 
 See [desktop build and test instructions](desktop/README.md) and [upstream credits](NOTICE).
