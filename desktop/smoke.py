@@ -47,7 +47,7 @@ async def smoke(executable):
                 auth = await (await ctx.request.get(origin + "/api/auth")).json()
                 assert auth["logged_in"] is False
                 await page.get_by_role("link", name="Check model compatibility").click()
-                lookup = page.get_by_label("Find your model")
+                lookup = page.get_by_role("searchbox", name="Find your model")
                 await lookup.fill("Costco Q Revo")
                 await page.wait_for_function("document.querySelectorAll('#model-rows tr').length === 6")
                 assert await page.get_by_role("row").filter(has_text="QX Revo Ultra 2").count() == 1
@@ -69,8 +69,11 @@ async def smoke(executable):
                     {"name":"Test vacuum", "model":"example.vacuum", "supported":True},
                     {"name":"Other vacuum", "model":"example.b01", "supported":False}]))
                 await page.reload()
-                await page.get_by_text("Test vacuum · example.vacuum · Dusty recognizes the vacuum controls").wait_for()
-                assert await page.get_by_text("Other vacuum · example.b01 · No supported vacuum controls detected").count() == 1
+                devices = page.locator("#account-models")
+                supported_device = devices.get_by_role("listitem").filter(has_text="Test vacuum")
+                await supported_device.get_by_text("example.vacuum · Dusty recognizes the vacuum controls").wait_for()
+                unsupported_device = devices.get_by_role("listitem").filter(has_text="Other vacuum")
+                assert await unsupported_device.get_by_text("example.b01 · No supported vacuum controls detected").is_visible()
                 await page.unroute("**/api/auth")
                 await page.unroute("**/api/devices")
                 for route, title in [("/routines","Routines & schedules"), ("/device-tools","Device tools"), ("/hardware","Camera")]:
