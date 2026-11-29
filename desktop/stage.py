@@ -53,7 +53,7 @@ def stage(target, output):
             if launchers.is_dir():
                 shutil.rmtree(launchers)
         for pattern in ("dusty/*.py", "static/*.js", "static/*.css", "static/*.html",
-                        "static/camera-icons.svg", "static/models.json", "static/dist/*.js", "static/dist/*.js.map"):
+                        "static/camera-icons.svg", "static/models.json", "static/dist/**/*.js", "static/dist/**/*.js.map"):
             for source in PROJECT.glob(pattern):
                 dest = payload / source.relative_to(PROJECT)
                 dest.parent.mkdir(parents=True, exist_ok=True)
