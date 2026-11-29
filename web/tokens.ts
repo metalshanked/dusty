@@ -24,7 +24,7 @@ async function refresh() {
     const description = document.createElement("span");
     description.textContent = `${token.name} · ${token.access === "read" ? "Read only" : "Read and control"} · Expires ${new Date(token.expires * 1000).toLocaleDateString()}`;
     const revoke = document.createElement("button");
-    revoke.className = "btn-soft";
+    revoke.className = "btn-soft btn-secondary danger";
     revoke.textContent = "Revoke";
     revoke.setAttribute("aria-label", `Revoke ${token.name}`);
     revoke.onclick = async () => {

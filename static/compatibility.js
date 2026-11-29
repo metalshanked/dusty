@@ -27,6 +27,7 @@ function mobileFeatures(model) {
   const details = document.createElement("details");
   details.className = "mobile-features";
   const summary = document.createElement("summary");
+  summary.className = "btn-soft btn-secondary disclosure-button";
   summary.textContent = "Roborock app features";
   const list = document.createElement("dl");
   for (const [key, label] of Object.entries({maps:"Maps", rooms:"Room cleaning", routines:"Routines & schedules", live_view:"Live view"})) {
@@ -37,10 +38,12 @@ function mobileFeatures(model) {
     list.append(term, definition);
   }
   const sources = document.createElement("ul");
+  sources.className = "model-sources";
   sources.setAttribute("aria-label", "Sources for " + model.name);
   for (const [label, url] of Object.entries(model.sources)) {
     const item = document.createElement("li");
     const link = document.createElement("a");
+    link.className = "btn-soft btn-secondary";
     link.href = url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -73,6 +76,9 @@ function display(models) {
 async function accountModels() {
   const auth = await fetch("/api/auth");
   if (!auth.ok || !(await auth.json()).logged_in) return;
+  const back = document.querySelector("#back-to-dusty");
+  back.href = "/?section=settings";
+  back.querySelector("span").textContent = "Back to Settings";
   const response = await fetch("/api/devices");
   if (!response.ok) return;
   const devices = await response.json();
@@ -80,11 +86,17 @@ async function accountModels() {
   for (const device of devices) {
     const li = document.createElement("li");
     const state = device.supported ? "Dusty recognizes the vacuum controls" : "No supported vacuum controls detected";
-    li.textContent = [device.name, device.model, state].filter(Boolean).join(" · ");
+    const name = document.createElement("strong");
+    name.textContent = device.name;
+    const detail = document.createElement("span");
+    detail.className = "detail";
+    detail.textContent = [device.model, state].filter(Boolean).join(" · ");
+    li.append(name, detail);
     document.querySelector("#account-list").append(li);
   }
   document.querySelector("#account-models").hidden = false;
 }
+accountModels().catch(() => {});
 try {
   const response = await fetch("/static/models.json");
   if (!response.ok) throw new Error();
@@ -92,4 +104,3 @@ try {
   search.addEventListener("input", () => display(models));
   display(models);
 } catch { message.textContent = "The model directory could not load. Reload this page to try again."; }
-accountModels().catch(() => {});

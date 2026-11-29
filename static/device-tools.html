@@ -21,10 +21,10 @@
     <div class="hardware-grid">
       <section class="card floor-card"><div class="section-head"><h2>Current floor map</h2><button class="btn-soft" id="fetch">Fetch current map</button></div>
         <p id="map-status" role="status">Ready to fetch.</p><img id="map" alt="Floor plan returned by the selected vacuum" hidden>
-        <div class="section-head subhead"><h3>Floors &amp; rooms</h3><a class="btn-soft" href="/?edit=map">Edit map</a></div>
+        <div class="section-head subhead"><h3>Floors &amp; rooms</h3><a class="btn-soft btn-secondary" href="/?edit=map">Edit map</a></div>
         <p id="floors"></p><ul id="rooms"></ul>
       </section>
-      <section class="card"><div class="section-head"><h2>Roborock routines</h2><a class="btn-soft" href="/routines">Manage routines</a></div><ul id="routines"></ul>
+      <section class="card"><div class="section-head"><h2>Roborock routines</h2><a class="btn-soft btn-secondary" href="/routines">Manage routines</a></div><ul id="routines"></ul>
         <details><summary>Copy room settings from a routine</summary>
           <form id="routine-form"><label class="form-field">Operation<select id="routine-mode"><option value="create">Create a new routine</option><option value="edit">Replace rooms in the selected routine</option></select></label>
           <label class="form-field" id="name-label">New routine name<input id="routine-name" maxlength="30" required></label>
@@ -33,7 +33,7 @@
           <button class="btn-small-primary" id="create-routine" disabled>Save to Roborock</button><p id="routine-note" role="status"></p></form>
         </details>
       </section>
-      <section class="card" id="device-schedules"><div class="section-head"><h2>Device schedules</h2><a id="manage-jobs" class="btn-soft" href="/routines?panel=schedules">Edit device schedules</a></div><ul id="schedules"></ul></section>
+      <section class="card" id="device-schedules"><div class="section-head"><h2>Device schedules</h2><a id="manage-jobs" class="btn-soft btn-secondary" href="/routines?panel=schedules">Edit device schedules</a></div><ul id="schedules"></ul></section>
       <section class="card" id="inbox" aria-labelledby="inbox-heading">
         <div class="section-head"><h2 id="inbox-heading">Roborock inbox</h2><button class="btn-soft" id="clear-inbox" type="button">Clear all</button></div>
         <p>Clear device notifications, warnings, system messages and sharing messages across your Roborock account.</p>

@@ -32,7 +32,7 @@ function list(id, result, text, action) {
       actions.className = "list-actions";
       if (id === "routines") {
         const edit = document.createElement("a");
-        edit.className = "btn-soft";
+        edit.className = "btn-soft btn-secondary";
         edit.textContent = "Edit";
         edit.setAttribute("aria-label", "Edit " + row.name);
         edit.href = "/routines?" + new URLSearchParams({routine:row.id}) + "#" +

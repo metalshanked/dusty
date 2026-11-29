@@ -26,7 +26,7 @@
           <select class="field" id="region"><option value="auto">Detect automatically</option><option value="us">US</option><option value="eu">EU</option><option value="cn">China</option><option value="ru">Russia</option></select>
           <div class="err" id="email-err"></div>
           <button class="btn-primary" type="submit">Send code</button>
-          <button type="button" class="link" id="have-code">Already have a code?</button>
+          <button type="button" class="btn-soft btn-secondary" id="have-code">Already have a code?</button>
         </form>
       </div>
       <div id="login-step-code" hidden>
@@ -38,12 +38,14 @@
           <label class="remember-choice"><input type="checkbox" id="remember-me"> Remember me on this browser for 90 days</label>
           <div class="err" id="code-err"></div>
           <button class="btn-primary" type="submit">Sign in</button>
-          <button type="button" class="link" id="resend-code">Send a new code</button>
-          <button type="button" class="link" id="change-email">Use a different email</button>
+          <div class="button-row">
+            <button type="button" class="btn-soft btn-secondary" id="resend-code">Send a new code</button>
+            <button type="button" class="btn-soft btn-secondary" id="change-email">Use a different email</button>
+          </div>
         </form>
       </div>
       <div class="fine">Choose Remember me to keep your sign-in after closing or restarting Dusty. Sign out to forget this session.</div>
-      <div class="fine"><a href="/compatibility">Check model compatibility</a></div>
+      <div class="fine"><a class="btn-soft btn-secondary" href="/compatibility"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Check model compatibility</a></div>
     </div>
   </div>
 
@@ -149,25 +151,36 @@
 
       <section id="tab-settings" hidden>
         <h2 class="pane-title">Settings</h2>
-        <p><a href="/compatibility">Model compatibility</a></p>
-        <details class="card token-card" id="local-api">
-          <summary>Local API tokens</summary>
-          <p>Connect scripts and apps to Dusty on this computer. Give each integration its own token.</p>
-          <div>API address <code id="token-address"></code></div>
-          <form id="token-form">
-            <label>Token name<input name="name" required maxlength="64" placeholder="e.g. Morning status"></label>
-            <label>Permissions<select name="access"><option value="read">Read only</option><option value="control">Read and control</option></select></label>
-            <button class="btn-soft" type="submit">Create token</button>
-          </form>
-          <p class="muted">Tokens expire after 90 days. Signing out revokes all tokens for this installation.</p>
-          <div id="token-reveal" hidden>
-            <label>Copy your token now<input id="token-value" readonly autocomplete="off" spellcheck="false"></label>
-            <button class="btn-soft" type="button" id="copy-token">Copy</button>
-            <button class="btn-soft" type="button" id="hide-token">Done</button>
-          </div>
-          <p id="token-feedback" role="status"></p>
-          <ul id="token-list" aria-label="Active API tokens"></ul>
-        </details>
+        <section class="card settings-tools" aria-label="Dusty settings">
+          <a class="control-row" href="/compatibility">
+            <span class="control-icon"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span>
+            <span class="control-label"><strong>Model compatibility</strong><span>Find your Roborock model and supported features</span></span>
+            <svg class="i control-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+          <details class="token-card" id="local-api">
+            <summary class="control-row">
+              <span class="control-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="m11.2 11.2 8.3 8.3m-3-3 2.5-2.5m-5 0 2-2"/></svg></span>
+              <span class="control-label"><strong>Local API tokens</strong><span>Manage access for scripts and integrations</span></span>
+              <svg class="i control-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </summary>
+            <div class="token-content">
+              <div>API address <code id="token-address"></code></div>
+              <form id="token-form">
+                <label>Token name<input name="name" required maxlength="64" placeholder="e.g. Morning status"></label>
+                <label>Permissions<select name="access"><option value="read">Read only</option><option value="control">Read and control</option></select></label>
+                <button class="btn-small-primary" type="submit">Create token</button>
+              </form>
+              <p class="muted">Tokens expire after 90 days. Signing out revokes all tokens for this installation.</p>
+              <div id="token-reveal" hidden>
+                <label>Copy your token now<input id="token-value" readonly autocomplete="off" spellcheck="false"></label>
+                <button class="btn-soft btn-secondary" type="button" id="copy-token">Copy</button>
+                <button class="btn-soft btn-secondary" type="button" id="hide-token">Done</button>
+              </div>
+              <p id="token-feedback" role="status"></p>
+              <ul id="token-list" aria-label="Active API tokens"></ul>
+            </div>
+          </details>
+        </section>
         <div class="settings-grid" id="settings"></div>
       </section>
     </main>

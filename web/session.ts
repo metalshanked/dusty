@@ -176,7 +176,7 @@ async function loadDevices(): Promise<void> {
       : S.devices.length
         ? "Your robots use a protocol this app doesn't support yet."
         : "No robots found on this account.";
-    centerMsg(`<div>${why}<p><a href="/compatibility">Check model compatibility</a></p><button class="btn-soft" data-act="reconnect">Reconnect</button> <button class="btn-soft danger" data-act="logout">${icon("logout")}Sign out</button></div>`);
+    centerMsg(`<div>${why}<div class="button-row help-actions"><a class="btn-soft btn-secondary" href="/compatibility">Check model compatibility</a><button class="btn-soft btn-secondary" data-act="reconnect">Reconnect</button><button class="btn-soft btn-secondary danger" data-act="logout">${icon("logout")}Sign out</button></div></div>`);
     return;
   }
   let saved: string | null = null;
