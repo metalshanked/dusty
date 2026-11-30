@@ -5,7 +5,7 @@ import type { Auth, Device, Freshness, MapPayload, Mask, Point, RestrictionType,
 export type Tool = "rooms" | "zone" | "goto";
 export type ViewMode = "2d" | "3d" | "plan" | "fresh" | "suspects";
 export type Pt = [number, number];
-export type EditTool = "select" | RestrictionType | "merge" | "split";
+export type EditTool = "select" | RestrictionType | "rename" | "merge" | "split";
 
 export interface EditItem {
   id: string;
@@ -25,6 +25,8 @@ export interface EditState {
   line: [Pt, Pt] | null; // split line, base px
   draft: { type: RestrictionType; a: Pt; b: Pt } | null;
   drag: boolean;
+  saving: boolean;
+  awaiting: ((map: MapPayload) => boolean) | null;
 }
 
 /** Things you can show or hide on every map view. */

@@ -23,7 +23,7 @@ from roborock.exceptions import RoborockDeviceBusy, RoborockParsingException, Ro
 from roborock.roborock_typing import RoborockCommand
 from roborock.data.camera import CameraQuality
 from .camera_controls import CruiseError, ViewerControls, supports_pet_search
-from .native import save_room_routine, rename_room, list_scene_details, room_template, scene_revision
+from .native import save_room_routine, rename_room, list_scene_details, room_template, scene_revision, tagged_rooms
 from .workflows import days_from_cron
 
 
@@ -52,6 +52,7 @@ class RoomSelection(BaseModel):
 class RoomRename(RoomSelection):
     floor: int
     name: Name
+    revision: str
 
 
 class NewRoutine(BaseModel):
@@ -242,12 +243,27 @@ def register_hardware(app: FastAPI, service, controller, owns_session, data_dir=
                 "floor": p.status.current_map if results["status"]["ok"] else None, "library": version("python-roborock"),
                 "fetched": now(), **results}
 
+    @app.get("/api/devices/{device_id}/room-name")
+    async def room_name_target(device_id: str, floor: int, segment: int):
+        ctrl = await controller(device_id)
+        p = ctrl.device.v1_properties
+        async with ctrl.write_lock, asyncio.timeout(20):
+            await p.status.refresh()
+            ctrl._require_editable()
+            if p.status.current_map != floor:
+                raise HTTPException(409, "The active floor changed. Choose the room again.")
+            rows = tagged_rooms(await p.command.send(RoborockCommand.GET_ROOM_MAPPING))
+            if segment not in rows:
+                raise HTTPException(409, "Roborock has no editable room assignment for this area.")
+        return {"room_id": rows[segment][0]}
+
     @app.post("/api/devices/{device_id}/room-name")
     async def room_name(device_id: str, request: RoomRename):
         ctrl = await controller(device_id)
         if request.name.startswith(("[", "{")):
             raise HTTPException(422, "Choose a room name beginning with a letter or number.")
         async with ctrl.write_lock, asyncio.timeout(50):
+            await ctrl.check_edit_revision(request.revision)
             await rename_room(service, ctrl, request.segment, request.room_id, request.floor, request.name)
         return {"confirmed": True}
 

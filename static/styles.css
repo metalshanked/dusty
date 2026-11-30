@@ -524,11 +524,14 @@ svg.i.tiny { width: 12px; height: 12px; }
 .map-zoom svg { width: 18px; height: 18px; }
 .map-zoom .sep { width: 18px; height: 1px; background: var(--line); margin: 3px 0; }
 
-.edit-tools { position: absolute; left: 12px; top: 12px; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-border); box-shadow: var(--shadow-float); animation: panel-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.edit-tools button { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 12px 0 8px; border-radius: 10px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background-color 0.15s, color 0.15s; }
-.edit-tools button:hover { background: var(--surface); color: var(--text); }
+.edit-tools { display: flex; flex: none; flex-wrap: wrap; gap: 6px; padding: 4px; width: fit-content; max-width: 100%; border: 1px solid var(--card-border); border-radius: var(--radius-sm); background: var(--surface); }
+.edit-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 11px; border-radius: 8px; font-size: 13px; line-height: 16px; font-weight: 650; color: var(--muted); }
+.edit-tools button:hover:enabled { background: var(--card); color: var(--text); }
 .edit-tools button.active { background: var(--accent-soft); color: var(--accent-strong); }
+.edit-tools button:disabled { opacity: 0.55; }
 .edit-tools svg { width: 18px; height: 18px; }
+.room-rename-actions .map-select, .room-rename-actions button { min-height: 38px; border-radius: var(--radius-sm); }
+#map-edit-room { min-width: min(150px, 100%); max-width: min(240px, 100%); }
 
 /* the Layers menu */
 .layers-pop { position: absolute; right: 60px; bottom: 12px; z-index: 7; min-width: 232px; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-border); box-shadow: var(--shadow-lift); transition: opacity 0.16s, translate 0.16s; }
@@ -989,9 +992,9 @@ input[type="time"], .field { width: 100%; height: 40px; margin-top: 4px; padding
   #map-card .card-head { flex-wrap: wrap; }
   #map-card .head-tools { flex: 1 1 100%; justify-content: space-between; }
   #map-card .map-stage { padding: 10px; border-radius: 12px; }
-  .edit-tools { left: 8px; top: 8px; }
-  .edit-tools button span, .head-tools .btn-soft span { display: none; }
-  .edit-tools button { padding: 0 8px; }
+  .head-tools .btn-soft span { display: none; }
+  .edit-tools { margin-bottom: 8px; }
+  .edit-tools button { min-height: 40px; padding: 0 8px; }
   .room-label { font-size: 10.5px; padding: 3px 7px 3px 6px; gap: 3px; }
   .room-label .tick { width: 11px; height: 11px; }
   /* Phones pinch to zoom, so keep just "center on robot" and "fit", side by side. */
@@ -1133,12 +1136,18 @@ details[open] > .control-row .control-chevron { transform: rotate(90deg); }
 #token-list { padding: 0; list-style: none; }
 #token-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 #token-list span { overflow-wrap: anywhere; }
-.assistant-dialog {
+.assistant-dialog, .app-dialog {
   width: min(480px, calc(100% - 28px)); max-height: calc(100dvh - 28px); overflow: auto;
   padding: 20px; color: var(--text); border-radius: var(--radius);
 }
-.assistant-dialog::backdrop { background: rgb(9 12 20 / 52%); }
-.assistant-dialog h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; }
+.assistant-dialog::backdrop, .app-dialog::backdrop { background: rgb(9 12 20 / 52%); }
+.assistant-dialog h2, .app-dialog h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; }
+.map-edit-dialog > p { margin: 10px 0 14px; overflow-wrap: anywhere; }
+.map-edit-dialog label { font-size: 13px; font-weight: 650; color: var(--muted); }
+.map-edit-dialog input { width: 100%; margin-top: 6px; }
+.map-edit-dialog .foot-actions > button { min-height: 38px; border-radius: var(--radius-sm); }
+#map-edit-dialog-status { margin: 10px 0; color: var(--muted); font-size: 13px; }
+#map-edit-dialog-status:empty { display: none; }
 .assistant-dialog h2 svg { color: var(--primary); width: 19px; height: 19px; }
 .assistant-dialog form { margin-top: 14px; }
 .assistant-dialog label { display: block; color: var(--muted); font-weight: 650; font-size: 13px; }

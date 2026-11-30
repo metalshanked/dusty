@@ -267,8 +267,8 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
         return await (await ctrl(duid)).status()
 
     @app.get("/api/devices/{duid}/map")
-    async def map_(duid: str, since: str | None = None, img: str | None = None):
-        return await (await ctrl(duid)).map(since, img)
+    async def map_(duid: str, since: str | None = None, img: str | None = None, refresh: bool = False):
+        return await (await ctrl(duid)).map(since, img, refresh=refresh)
 
     @app.get("/api/devices/{duid}/settings")
     async def settings(duid: str):

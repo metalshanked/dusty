@@ -100,12 +100,13 @@
               </div>
               <div class="head-tools" id="head-edit" hidden>
                 <div class="seg small" id="edit-modes" role="group" aria-label="What to edit">
-                  <button data-emode="walls" class="active" aria-pressed="true">Walls &amp; zones</button>
-                  <button data-emode="rooms" aria-pressed="false">Rooms</button>
+                  <button data-emode="rooms" class="active" aria-pressed="true">Rooms</button>
+                  <button data-emode="walls" aria-pressed="false">Walls &amp; zones</button>
                 </div>
-                <button class="btn-soft" data-act="edit-done">Done</button>
+                <button class="btn-soft btn-secondary" data-act="edit-done">Done editing</button>
               </div>
             </div>
+            <div class="edit-tools" id="edit-tools" role="group" aria-label="Map editing tools" hidden></div>
             <div class="map-body">
             <div class="map-stage" id="map-stage">
               <div class="map-zoom" id="map-zoom">
@@ -117,7 +118,6 @@
                 <button data-zoom="robot" title="Center on robot (R)" aria-label="Center on robot"><svg class="i"><use href="#i-robot"/></svg></button>
                 <button data-zoom="fit" id="zoom-fit" title="Fit whole map (0)" aria-label="Fit whole map"><svg class="i"><use href="#i-fit"/></svg></button>
               </div>
-              <div class="edit-tools" id="edit-tools" hidden></div>
               <div class="layers-pop" id="layers-pop" hidden>
                 <div class="pop-title">Show on the map</div>
                 <label><span class="sw path"></span>Cleaning path<input type="checkbox" data-layer="path"></label>
@@ -213,6 +213,20 @@
       <button class="btn-small-primary" id="assistant-send" type="button">Send command</button>
     </div>
     <p class="workspace-message" id="assistant-message" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog class="card app-dialog map-edit-dialog" id="map-edit-dialog" aria-labelledby="map-edit-dialog-title">
+    <h2 id="map-edit-dialog-title"></h2>
+    <p class="muted" id="map-edit-dialog-detail"></p>
+    <form id="map-edit-form">
+      <label class="form-field" id="map-edit-name-field" hidden>
+        Room name<input class="field" id="map-edit-name" maxlength="30" autocomplete="off">
+      </label>
+      <p id="map-edit-dialog-status" role="status"></p>
+      <div class="foot-actions">
+        <button class="btn-soft btn-secondary" id="map-edit-cancel" type="button">Cancel</button>
+        <button class="btn-small-primary" id="map-edit-confirm" type="submit">Save</button>
+      </div>
+    </form>
   </dialog>
   <div id="update-banner" class="update-banner" role="status" hidden>
     <svg class="i"><use href="#i-info"/></svg>

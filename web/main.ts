@@ -3,7 +3,7 @@
 import { $, $$, closest, icon } from "./dom";
 import { refreshMapOverlays } from "./map/core";
 import {
-  clearEditPicks, deleteSelected, discardEdits, endEdit, mergeRooms, saveRestrictions,
+  clearEditPicks, deleteSelected, discardEdits, endEdit, mergeRooms, refreshEditedMap, renameRoom, saveRestrictions,
   setEditMode, setEditTool, splitRoom, startEdit, undoEdit,
 } from "./map/editor";
 import { centerOnRobot } from "./map/panzoom";
@@ -91,7 +91,9 @@ document.addEventListener("click", async (e) => {
     case "edit-done":
       return endEdit();
     case "edit-save":
-      return saveRestrictions(t);
+      return saveRestrictions();
+    case "edit-refresh":
+      return refreshEditedMap();
     case "edit-undo":
       return undoEdit();
     case "edit-delete":
@@ -100,10 +102,12 @@ document.addEventListener("click", async (e) => {
       return discardEdits();
     case "edit-clear":
       return clearEditPicks();
+    case "room-rename":
+      return renameRoom();
     case "room-merge":
-      return mergeRooms(t);
+      return mergeRooms();
     case "room-split":
-      return splitRoom(t);
+      return splitRoom();
     case "clear-sel":
       return clearPicks();
     default:

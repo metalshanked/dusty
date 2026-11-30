@@ -62,19 +62,14 @@ async function refresh(reset = false) {
   controls();
   el("identity").textContent = "Reading the selected vacuum and Roborock account…";
   const base = devicePath();
+  el("edit-rooms").href = "/?edit=map#" + new URLSearchParams({vacuum:el("device").value});
   try {
     const data = await api(base + "/native");
     if (current !== generation) return;
     state = data;
     el("identity").textContent = describeDevice(data);
     el("floors").textContent = data.floors.ok ? data.floors.value.join(", ") || "No floors returned." : data.floors.reason;
-    list("rooms", data.rooms, r => r.name, r => ["Rename", async () => {
-      if (data.floor == null) throw new Error("Refresh the active floor before renaming a room.");
-      const name = prompt("New name in Roborock for “" + r.name + "”", r.name)?.trim();
-      if (!name || name === r.name) return;
-      await api(base + "/room-name", post({segment:r.segment, room_id:r.room_id, name, floor:data.floor}));
-      await refresh();
-    }]);
+    list("rooms", data.rooms, r => r.name);
     const templates = data.routines.ok ? data.routines.value.filter(r => r.template) : [];
     el("template").replaceChildren(...templates.map(r => new Option(r.name, r.id)));
     const roomPicker = el("routine-rooms");

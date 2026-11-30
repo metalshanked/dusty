@@ -2,13 +2,14 @@
    Walls & zones are staged here and saved together, because the robot's
    save_map replaces the whole set. Edits are kept in robot millimetres so they
    stay put even if the map image changes size while you edit. Room merges and
-   splits go to the robot one at a time. */
+   splits and renames go to the robot one at a time. */
 
-import { $, $$, closest, esc, icon, pct, toast } from "../dom";
+import { api, devicePath } from "../api";
+import { $, $$, closest, errorMessage, esc, icon, pct, toast } from "../dom";
 import { doAction } from "../panels";
 import { pollMap } from "../session";
-import { S, type EditItem, type EditTool, type Pt } from "../state";
-import type { Point, RestrictionType } from "../types";
+import { S, type EditItem, type EditState, type EditTool, type Pt } from "../state";
+import type { MapPayload, Point, RestrictionType } from "../types";
 import { refreshMapOverlays, renderMapFoot, roomAt, toBase } from "./core";
 import { inner, shapesSvg } from "./elements";
 import { applyView } from "./panzoom";
@@ -18,8 +19,9 @@ const EDIT_LIMIT = 68; // corner points the robot can store
 const RESTRICTION_LABEL: Record<RestrictionType, string> = { wall: "Invisible wall", no_go: "No-go zone", no_mop: "No-mop zone" };
 const EDIT_TOOLS: Record<"walls" | "rooms", [EditTool, string, string][]> = {
   walls: [["select", "pointer", "Select"], ["wall", "wall", "Invisible wall"], ["no_go", "ban", "No-go zone"], ["no_mop", "drop-off", "No-mop zone"]],
-  rooms: [["merge", "merge", "Merge rooms"], ["split", "scissors", "Split a room"]],
+  rooms: [["rename", "pencil", "Rename"], ["merge", "merge", "Merge"], ["split", "scissors", "Split"]],
 };
+const editBusy = (ed: EditState) => ed.saving || !!ed.awaiting;
 
 export type EditGesture =
   | { type: "edit-draft" }
@@ -103,7 +105,7 @@ export function startEdit(): void {
     toast("Pause or dock the robot to edit the map");
     return;
   }
-  S.edit = { revision: S.map.edit_revision, mode: "walls", tool: "select", items: copyRestrictions(), sel: null, dirty: false, history: [], rooms: [], line: null, draft: null, drag: false };
+  S.edit = { revision: S.map.edit_revision, mode: "rooms", tool: "rename", items: copyRestrictions(), sel: null, dirty: false, history: [], rooms: [], line: null, draft: null, drag: false, saving: false, awaiting: null };
   S.selected = [];
   S.zone = null;
   S.pin = null;
@@ -115,7 +117,9 @@ export function startEdit(): void {
 
 export function endEdit(force = false): void {
   if (!S.edit) return;
+  if (!force && S.edit.saving) return;
   if (!force && S.edit.dirty && !confirm("Discard your unsaved wall and zone changes?")) return;
+  if (roomDialog.open) roomDialog.close();
   S.edit = null;
   S.hover = 0;
   renderEditChrome();
@@ -125,13 +129,13 @@ export function endEdit(force = false): void {
 
 export function setEditMode(mode: "walls" | "rooms"): void {
   const ed = S.edit;
-  if (!ed || mode === ed.mode) return;
+  if (!ed || editBusy(ed) || mode === ed.mode) return;
   if (mode === "rooms" && ed.dirty) {
     toast("Save or discard your wall and zone changes first");
     return;
   }
   if (mode === "walls") ed.items = copyRestrictions();
-  Object.assign(ed, { mode, tool: mode === "walls" ? "select" : "merge", sel: null, rooms: [], line: null, draft: null, history: [] });
+  Object.assign(ed, { mode, tool: EDIT_TOOLS[mode][0][0], sel: null, rooms: [], line: null, draft: null, history: [] });
   renderEditChrome();
   applyView();
   refreshMapOverlays();
@@ -139,7 +143,7 @@ export function setEditMode(mode: "walls" | "rooms"): void {
 
 export function setEditTool(tool: EditTool): void {
   const ed = S.edit;
-  if (!ed) return;
+  if (!ed || editBusy(ed) || ed.tool === tool) return;
   Object.assign(ed, { tool, draft: null, line: null });
   if (ed.mode === "rooms") ed.rooms = [];
   if (tool !== "select") ed.sel = null;
@@ -161,10 +165,21 @@ function renderEditChrome(): void {
     $$("#edit-modes button").forEach((b) => {
       b.classList.toggle("active", b.dataset.emode === e.mode);
       b.setAttribute("aria-pressed", String(b.dataset.emode === e.mode));
+      (b as HTMLButtonElement).disabled = editBusy(e);
     });
-    tools.innerHTML = EDIT_TOOLS[e.mode]
-      .map(([t, ic, label]) => `<button data-etool="${t}" class="${e.tool === t ? "active" : ""}" aria-pressed="${e.tool === t}" title="${label}">${icon(ic)}<span>${label}</span></button>`)
-      .join("");
+    if (tools.dataset.mode !== e.mode) {
+      tools.dataset.mode = e.mode;
+      tools.innerHTML = EDIT_TOOLS[e.mode]
+        .map(([t, ic, label]) => `<button type="button" data-etool="${t}">${icon(ic)}<span>${label}</span></button>`)
+        .join("");
+    }
+    $$<HTMLButtonElement>("#edit-tools button").forEach((button) => {
+      const active = button.dataset.etool === e.tool;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+      button.disabled = editBusy(e);
+    });
+    $<HTMLButtonElement>("[data-act=edit-done]").disabled = e.saving;
   }
   syncInnerClasses();
 }
@@ -272,12 +287,13 @@ export function clearEditPicks(): void {
 /** Start an edit gesture, or return null to let the map pan. */
 export function editPointerDown(e: PointerEvent): EditGesture | null {
   const ed = S.edit;
-  if (!ed) return null;
+  if (!ed || editBusy(ed)) return null;
   const p = toBase(e);
   if (ed.mode === "rooms") {
     return ed.tool === "split" ? { type: "edit-line", a: [p.x, p.y], x0: e.clientX, y0: e.clientY } : null;
   }
   if (ed.tool !== "select") {
+    if (S.map?.no_carpet_zones) return null;
     const type = ed.tool as RestrictionType;
     if (pointsUsed(ed.items) + (type === "wall" ? 2 : 4) > EDIT_LIMIT) {
       toast("The robot can't store more walls or zones. Delete one first.");
@@ -400,6 +416,11 @@ export function renderEditFoot(): void {
   const m = S.map;
   if (!ed || !m) return;
   const foot = $("#map-foot");
+  if (editBusy(ed)) {
+    foot.innerHTML = `<span class="hint" role="status">${ed.saving ? "Saving the map change…" : "Waiting for the updated map from Roborock…"}</span>
+      ${ed.awaiting ? '<button class="btn-soft btn-secondary" data-act="edit-refresh">Refresh map</button>' : ""}`;
+    return;
+  }
   if (ed.mode === "walls") {
     const it = selectedItem();
     const hint =
@@ -409,19 +430,32 @@ export function renderEditFoot(): void {
       : it ? `${RESTRICTION_LABEL[it.type]} selected. Drag to move it${canResize(it) ? ", drag the dots to resize" : ""}, or delete it.`
       : "Click a wall or zone to change it, or pick a tool to add one.";
     const warn = m.no_carpet_zones
-      ? `<div class="edit-warn">${icon("alert")}This map also has no-carpet zones from the Roborock app. Saving here may remove them.</div>`
+      ? `<div class="edit-warn">${icon("alert")}Edit restrictions in the Roborock app to preserve your no-carpet zones.</div>`
       : "";
     foot.innerHTML = `${warn}<span class="hint">${hint}</span>
       <div class="foot-actions">
         <span class="budget" title="The robot stores at most ${EDIT_LIMIT} corner points: a wall uses 2, a zone uses 4">${pointsUsed(ed.items)}/${EDIT_LIMIT} points</span>
         ${ed.history.length ? `<button class="btn-soft" data-act="edit-undo" title="Undo (⌘Z)">${icon("undo")}Undo</button>` : ""}
         ${ed.dirty ? `<button class="btn-soft" data-act="edit-discard">Discard</button>` : ""}
-        <button class="btn-small-primary" data-act="edit-save" ${ed.dirty ? "" : "disabled"}>Save to robot</button>
+        <button class="btn-small-primary" data-act="edit-save" ${ed.dirty && !m.no_carpet_zones ? "" : "disabled"}>Save to robot</button>
       </div>`;
     return;
   }
   let html = "";
-  if (ed.tool === "merge") {
+  if (ed.tool === "rename") {
+    const picked = ed.rooms[0];
+    const inFocus = document.activeElement?.id === "map-edit-room";
+    foot.innerHTML = `<span class="hint">Select a room on the map or from the list.</span>
+      <div class="foot-actions room-rename-actions">
+        <select class="map-select" id="map-edit-room" aria-label="Room to rename" ${m.rooms.length ? "" : "disabled"}>
+          <option value="">Choose a room</option>
+          ${m.rooms.map(({id, name}) => `<option value="${id}" ${id === picked ? "selected" : ""}>${esc(name)}</option>`).join("")}
+        </select>
+        <button class="btn-small-primary" data-act="room-rename" ${picked === undefined ? "disabled" : ""}>Rename room</button>
+      </div>`;
+    if (inFocus) $("#map-edit-room").focus();
+    return;
+  } else if (ed.tool === "merge") {
     html =
       ed.rooms.length === 2
         ? `<span class="hint"><b>${esc(roomName(ed.rooms[0]))}</b> + <b>${esc(roomName(ed.rooms[1]))}</b></span>
@@ -441,7 +475,7 @@ export function renderEditFoot(): void {
 
 export function editRoomClick(e: MouseEvent, p: Point): void {
   const ed = S.edit;
-  if (!ed) return;
+  if (!ed || editBusy(ed)) return;
   if (ed.mode !== "rooms" || ed.tool === "split") return;
   const label = closest(e.target, "[data-room]");
   const id = label ? Number(label.dataset.room) : roomAt(p);
@@ -460,55 +494,188 @@ export function editRoomClick(e: MouseEvent, p: Point): void {
 
 }
 
-function refreshMapSoon(): void {
-  // The robot takes a moment to rebuild its map after an edit.
-  for (const ms of [800, 2500, 6000]) setTimeout(() => void pollMap(true), ms);
-}
-
-export async function saveRestrictions(btn: HTMLButtonElement): Promise<void> {
+$("#map-foot").addEventListener("change", (event) => {
+  const select = closest<HTMLSelectElement>(event.target, "#map-edit-room");
   const ed = S.edit;
-  if (!ed) return;
-  try {
-    await doAction("save_restrictions", { revision: ed.revision, items: ed.items.map(({ type, mm }) => ({ type, mm })) }, { button: btn, okMsg: "Changes sent. Refreshing the map." });
-    if (S.edit === ed) endEdit(true);
-    refreshMapSoon();
-  } catch {
-    // toast shown
+  if (!select || !ed || editBusy(ed)) return;
+  ed.rooms = select.value ? [Number(select.value)] : [];
+  refreshMapOverlays();
+});
+
+export function updateEditFromMap(map: MapPayload): void {
+  const ed = S.edit;
+  if (!ed || map.stale || ed.saving) return;
+  if (ed.awaiting) {
+    if (!ed.awaiting(map)) return;
+    ed.awaiting = null;
+    ed.items = copyRestrictions();
+    renderEditChrome();
+    toast("Map change confirmed.");
+  }
+  if (!ed.dirty && !ed.line && !ed.rooms.length && !ed.draft && !ed.drag && !roomDialog.open) {
+    ed.revision = map.edit_revision;
   }
 }
 
-export async function mergeRooms(btn: HTMLButtonElement): Promise<void> {
+export function refreshEditedMap(): void {
+  void pollMap(true, true);
+}
+
+async function saveMapEdit(
+  ed: EditState, write: () => Promise<unknown>, confirmed: (map: MapPayload) => boolean,
+): Promise<void> {
+  ed.saving = true;
+  renderEditChrome();
+  renderEditFoot();
+  try {
+    await write();
+  } finally {
+    ed.saving = false;
+    if (ed === S.edit) {
+      renderEditChrome();
+      renderEditFoot();
+    }
+  }
+  if (ed !== S.edit) return;
+  Object.assign(ed, { dirty: false, sel: null, history: [], rooms: [], line: null, awaiting: confirmed });
+  if (roomDialog.open) roomDialog.close();
+  if (S.map) updateEditFromMap(S.map);
+  renderEditChrome();
+  refreshMapOverlays();
+  for (const delay of [0, 800, 2500, 6000]) {
+    setTimeout(() => { if (S.edit === ed && ed.awaiting) refreshEditedMap(); }, delay);
+  }
+}
+
+export async function saveRestrictions(): Promise<void> {
   const ed = S.edit;
-  if (!ed || ed.rooms.length !== 2) return;
+  if (!ed || editBusy(ed) || !ed.dirty || S.map?.no_carpet_zones) return;
+  const items = ed.items.map(({ type, mm }) => ({ type, mm }));
+  const key = (list: typeof items) => list.map(({type, mm}) => {
+    const points = mm.flatMap((x, i) => i % 2 ? [] : [`${x},${mm[i + 1]}`]);
+    return `${type}:${points.sort().join(";")}`;
+  }).sort().join("|");
+  const expected = key(items);
+  try {
+    await saveMapEdit(ed, () => doAction("save_restrictions", { revision: ed.revision, items }, { quiet: true }),
+      (map) => key(map.restrictions) === expected);
+  } catch {
+    // The action reports the robot's error and the draft stays open.
+  }
+}
+
+const roomDialog = $<HTMLDialogElement>("#map-edit-dialog");
+const roomInput = $<HTMLInputElement>("#map-edit-name");
+const roomConfirm = $<HTMLButtonElement>("#map-edit-confirm");
+const roomCancel = $<HTMLButtonElement>("#map-edit-cancel");
+const roomStatus = $("#map-edit-dialog-status");
+let roomWrite: ((name: string) => Promise<void>) | null = null;
+let roomInitialName: string | null = null;
+let roomDialogVersion = 0;
+
+function updateRoomSubmit(): void {
+  const name = roomInput.value.trim();
+  roomConfirm.disabled = !roomWrite || !!S.edit?.saving ||
+    (roomInitialName !== null && (!name || name === roomInitialName));
+}
+
+function openRoomDialog(title: string, detail: string, submit: string, name: string | null = null): void {
+  roomDialogVersion += 1;
+  roomWrite = null;
+  roomInitialName = name;
+  $("#map-edit-dialog-title").textContent = title;
+  $("#map-edit-dialog-detail").textContent = detail;
+  $("#map-edit-name-field").hidden = name === null;
+  roomInput.value = name ?? "";
+  roomInput.disabled = name === null;
+  roomInput.required = name !== null;
+  roomStatus.textContent = "";
+  roomConfirm.textContent = submit;
+  roomCancel.disabled = false;
+  updateRoomSubmit();
+  roomDialog.showModal();
+  if (name !== null) {
+    roomInput.focus();
+    roomInput.select();
+  } else roomCancel.focus();
+}
+
+roomInput.addEventListener("input", updateRoomSubmit);
+roomCancel.addEventListener("click", () => roomDialog.close());
+roomDialog.addEventListener("cancel", (event) => { if (S.edit?.saving) event.preventDefault(); });
+$("#map-edit-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!roomWrite || roomConfirm.disabled) return;
+  const name = roomInput.value.trim();
+  roomConfirm.disabled = roomCancel.disabled = roomInput.disabled = true;
+  roomStatus.textContent = "Saving to Roborock…";
+  try {
+    await roomWrite(name);
+  } catch (error) {
+    roomStatus.textContent = errorMessage(error);
+  } finally {
+    roomCancel.disabled = false;
+    roomInput.disabled = roomInitialName === null;
+    updateRoomSubmit();
+  }
+});
+
+export async function renameRoom(): Promise<void> {
+  const ed = S.edit;
+  const floor = S.map?.current_map;
+  if (!ed || editBusy(ed) || ed.rooms.length !== 1) return;
+  const [segment] = ed.rooms;
+  const original = roomName(segment);
+  openRoomDialog("Rename room", `Rename ${original} on the active floor. The name syncs to Roborock.`, "Save name", original);
+  const version = roomDialogVersion;
+  const stillOpen = () => roomDialog.open && version === roomDialogVersion && S.edit === ed && ed.rooms[0] === segment;
+  if (floor == null) {
+    roomStatus.textContent = "Wait for the vacuum to identify the active floor, then try again.";
+    return;
+  }
+  const path = devicePath("room-name");
+  roomStatus.textContent = "Checking the room with Roborock…";
+  try {
+    const {room_id} = await api<{room_id: string}>(`${path}?floor=${floor}&segment=${segment}`);
+    if (!stillOpen()) return;
+    roomStatus.textContent = "";
+    roomWrite = (name) => saveMapEdit(ed,
+      () => api(path, { method: "POST", body: { segment, room_id, name, floor, revision: ed.revision } }),
+      (map) => map.rooms.some((room) => room.id === segment && (room.name === name || room.original === name)));
+    updateRoomSubmit();
+  } catch (error) {
+    if (stillOpen()) roomStatus.textContent = errorMessage(error);
+  }
+}
+
+export function mergeRooms(): void {
+  const ed = S.edit;
+  if (!ed || editBusy(ed) || ed.rooms.length !== 2) return;
   const [a, b] = ed.rooms;
-  if (!confirm(`Merge ${roomName(a)} and ${roomName(b)} into one room?\n\nThis changes the map on your robot. You can split it again later.`)) return;
-  try {
-    await doAction("merge_rooms", { revision: ed.revision, rooms: [a, b] }, { button: btn, okMsg: "Merge sent. Refreshing the map." });
-    if (S.edit === ed) endEdit(true);
-    refreshMapSoon();
-  } catch {
-    // toast shown
-  }
+  openRoomDialog("Merge rooms", `Combine ${roomName(a)} and ${roomName(b)} into one room on the robot.`, "Merge rooms");
+  roomWrite = () => saveMapEdit(ed,
+    () => doAction("merge_rooms", { revision: ed.revision, rooms: [a, b] }, { quiet: true }),
+    (map) => ![a, b].every((id) => map.rooms.some((room) => room.id === id)));
+  updateRoomSubmit();
 }
 
-export async function splitRoom(btn: HTMLButtonElement): Promise<void> {
+export function splitRoom(): void {
   const ed = S.edit;
-  if (!ed?.line || !ed.rooms.length) return;
+  if (!ed?.line || editBusy(ed) || !ed.rooms.length) return;
   const room = ed.rooms[0];
+  const count = S.map?.rooms.length ?? 0;
   const [[x0, y0], [x1, y1]] = ed.line;
-  if (!confirm(`Split ${roomName(room)} along the line?\n\nThis changes the map on your robot. You can merge the parts again later.`)) return;
-  try {
-    await doAction("split_room", { revision: ed.revision, room, line: [...pxToMm(x0, y0), ...pxToMm(x1, y1)] }, { button: btn, okMsg: "Split sent. Refreshing the map." });
-    if (S.edit === ed) endEdit(true);
-    refreshMapSoon();
-  } catch {
-    // toast shown
-  }
+  const line = [...pxToMm(x0, y0), ...pxToMm(x1, y1)];
+  openRoomDialog("Split room", `Divide ${roomName(room)} along the line shown on the map.`, "Split room");
+  roomWrite = () => saveMapEdit(ed,
+    () => doAction("split_room", { revision: ed.revision, room, line }, { quiet: true }),
+    (map) => map.rooms.length > count);
+  updateRoomSubmit();
 }
 
 document.addEventListener("keydown", (e) => {
   const ed = S.edit;
-  if (!ed || S.tab !== "home" || closest(e.target, "input, select, textarea")) return;
+  if (!ed || editBusy(ed) || roomDialog.open || S.tab !== "home" || closest(e.target, "input, select, textarea")) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     undoEdit();

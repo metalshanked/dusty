@@ -3,7 +3,7 @@
 import { api, devicePath } from "./api";
 import { $, busyBtn, errorMessage, esc, icon, toast } from "./dom";
 import { mapEmpty, setMap } from "./map/core";
-import { endEdit } from "./map/editor";
+import { endEdit, startEdit } from "./map/editor";
 import { loadEstimates } from "./estimate";
 import { preload3D } from "./map/views";
 import { renderActions, renderSkeletons, setConn, setStatus } from "./panels";
@@ -249,7 +249,7 @@ function mapInterval(): number {
   return ph === "cleaning" || ph === "returning" ? 3000 : 20000;
 }
 
-export async function pollMap(force = false): Promise<void> {
+export async function pollMap(force = false, fresh = false): Promise<void> {
   if (S.mapLoading || !S.duid) return;
   if (!force && Date.now() - S.lastMapAt < mapInterval()) return;
   S.mapLoading = true;
@@ -257,6 +257,7 @@ export async function pollMap(force = false): Promise<void> {
   try {
     // `since`: nothing changed, nothing sent. `img`: the images it has, so only what changed is sent.
     const q = new URLSearchParams();
+    if (fresh) q.set("refresh", "true");
     if (S.map && !force) q.set("since", S.map.version);
     if (S.map && S.mask) q.set("img", S.map.image);
     const qs = q.toString();
@@ -277,9 +278,7 @@ export async function pollMap(force = false): Promise<void> {
       const first = !S.map;
       await setMap(m);
       if (first && location.hash === "#show-robot") $("#map-zoom [data-zoom=robot]").click();
-      if (first && new URLSearchParams(location.search).get("edit") === "map") {
-        $<HTMLButtonElement>('[data-act="edit-start"]').click();
-      }
+      if (first && new URLSearchParams(location.search).get("edit") === "map") startEdit();
       if (first) warmUp();
       if (m.stale) setTimeout(() => void pollMap(true), 2500); // a saved map: the fresh one is on its way
     }

@@ -9,7 +9,7 @@ import { roomCss } from "./paint";
 import { pollMap } from "../session";
 import { S, type Tool } from "../state";
 import type { MapResponse, Mask, Point } from "../types";
-import { copyRestrictions, editRoomClick, endEdit, renderEditFoot, renderShapes, syncInnerClasses } from "./editor";
+import { copyRestrictions, editRoomClick, endEdit, renderEditFoot, renderShapes, syncInnerClasses, updateEditFromMap } from "./editor";
 import { drawSvg, inner, mapImg, selCanvas, shapesSvg } from "./elements";
 import { fitMap, releaseStage } from "./fit";
 import { renderThings } from "./layers";
@@ -57,8 +57,9 @@ export async function setMap(res: Extract<MapResponse, { image: string }>): Prom
   const ed = S.edit;
   if (ed) {
     ed.rooms = ed.rooms.filter((id) => ids.has(id));
+    updateEditFromMap(m);
     // Pick up the robot's walls and zones unless the user has unsaved changes or is mid-drag.
-    if (ed.mode === "walls" && !ed.dirty && !isEditGesture()) {
+    if (ed.mode === "walls" && !ed.dirty && !ed.saving && !ed.awaiting && !isEditGesture()) {
       ed.items = copyRestrictions();
       if (!ed.items.some((i) => i.id === ed.sel)) ed.sel = null;
     }
@@ -109,7 +110,7 @@ function renderLabels(): void {
       const area = fresh ? `<span class="area">${esc(fresh.text)}</span>` : S.viewMode === "plan" && r.area ? `<span class="area">${fmtArea(r.area)}</span>` : "";
       const swatch = S.viewMode === "2d" ? roomCss(r.id) : null; // the room's colour, as on the map
       const dot = swatch ? `<i class="dot" style="background:${swatch}"></i>` : "";
-      return `<button class="room-label ${sel ? "sel" : ""} ${fresh?.due ? "due" : ""}" data-room="${r.id}" style="left:${pct(r.x, m.width)};top:${pct(r.y, m.height)}">${icon("check", "i tick")}${dot}<span class="nm">${esc(r.name)}</span>${area}</button>`;
+      return `<button class="room-label ${sel ? "sel" : ""} ${fresh?.due ? "due" : ""}" data-room="${r.id}" aria-pressed="${sel}" style="left:${pct(r.x, m.width)};top:${pct(r.y, m.height)}">${icon("check", "i tick")}${dot}<span class="nm">${esc(r.name)}</span>${area}</button>`;
     })
     .join("");
 }
