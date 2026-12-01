@@ -3,7 +3,7 @@
 // ago it was cleaned) with a panel of rooms, what's due and the recent runs.
 
 import { api, devicePath } from "./api";
-import { $, closest, cssVar, esc, fmtArea, fmtDuration, fmtWhen, hexRgb, icon, toast } from "./dom";
+import { $, closest, cssVar, esc, hexRgb, icon, toast } from "./dom";
 import { decodeMask, refreshMapOverlays, toBase, toggleRoom } from "./map/core";
 import { mapImg, stage } from "./map/elements";
 import { estimateText, roomsArea } from "./estimate";
@@ -209,8 +209,8 @@ function describe(e: PointerEvent): string | null {
   const where = room ? `<b>${esc(room.name)}</b>` : "<b>Here</b>";
   if (d === NEVER) {
     return cleanedRooms().has(mask.data[o])
-      ? `${where}<br>Never reached since ${since()}<br><span class="muted">Something may be in the way</span>`
-      : `${where}<br>No clean recorded here since ${since()}`;
+      ? `${where}<br>No verified path here since ${since()}`
+      : `${where}<br>Coverage unverified`;
   }
   return `${where}<br>Cleaned ${dayAgo(d)}${mopped < NEVER ? ` · mopped ${dayAgo(mopped)}` : ""}`;
 }
@@ -221,7 +221,7 @@ function describe(e: PointerEvent): string | null {
 export function freshLabel(id: number): { text: string; due: boolean } | null {
   const r = S.fresh?.rooms?.find((x) => x.id === id);
   if (!r) return null;
-  const text = r.last_cleaned != null ? ago(r.last_cleaned) : "not yet";
+  const text = r.coverage_unknown || r.last_cleaned == null ? "unverified" : ago(r.last_cleaned);
   return { text: r.overdue ? `Due · ${text}` : text, due: r.overdue };
 }
 
@@ -261,9 +261,12 @@ export function renderFreshPanel(): void {
 
   const row = (r: RoomFreshness) => {
     const name = names.get(r.id) ?? `Room ${r.id}`;
-    const bits = [r.last_cleaned != null ? `Cleaned ${ago(r.last_cleaned)}` : `Not cleaned since ${since()}`];
+    const bits = [r.last_cleaned != null ? `Verified clean ${ago(r.last_cleaned)}` : "Room coverage unverified"];
+    if (r.coverage_unknown && r.last_cleaned != null) bits.push("More recent coverage unverified");
     if (r.last_mopped != null) bits.push(`mopped ${ago(r.last_mopped)}`);
-    if (!r.overdue && r.last_cleaned != null && r.fresh < 0.95) bits.push(`${Math.round((1 - r.fresh) * 100)}% not reached`);
+    if (!r.overdue && !r.coverage_unknown && r.last_cleaned != null && r.fresh < 0.95) {
+      bits.push(`${Math.round((1 - r.fresh) * 100)}% without a recent mapped path`);
+    }
     const sel = S.selected.includes(r.id);
     return `<div class="fresh-room${r.overdue ? " due" : ""}${sel ? " sel" : ""}" data-fresh-room="${r.id}" title="Click to pick this room">
       ${swatch(r)}
@@ -281,33 +284,27 @@ export function renderFreshPanel(): void {
   const go = due.length
     ? `<button class="btn-primary fresh-go" data-fresh-go ${busy ? "disabled" : ""}>${icon("play")}<span>Clean ${due.length === 1 ? esc(names.get(due[0].id)) : `${due.length} due rooms`}</span></button>
        ${est && !busy ? `<div class="estimate">${icon("clock", "i tiny")}${est}</div>` : ""}`
-    : `<div class="fresh-ok">${icon("check")}Every room is within its interval</div>`;
-
-  const runs = (f.runs ?? [])
-    .map((run) => {
-      const where = run.rooms.length ? run.rooms.map((id) => esc(names.get(id) ?? `Room ${id}`)).join(", ") : run.mapped ? "Part of a room" : "No map for this run";
-      return `<li><div class="run-when">${esc(fmtWhen(run.begin))}</div><div class="run-what">${where}</div>
-        <div class="run-meta">${fmtDuration(run.duration)} · ${fmtArea(run.area)}${run.mopped ? ` · ${icon("drop", "i tiny")}mopped` : ""}</div>
-        </li>`;
-    })
-    .join("");
+    : rooms.some(r => r.coverage_unknown)
+      ? ""
+      : `<div class="fresh-ok">${icon("check")}Every room is within its interval</div>`;
 
   const empty = !f.tracked
-    ? `<div class="fresh-empty">${icon("history")}<div>Nothing recorded yet. Every run the robot finishes while this app is running is added here, so this fills in as it cleans.</div></div>`
+    ? `<div class="fresh-empty">${icon("history")}<div>No cleaning paths available for this floor yet.</div></div>`
     : "";
 
   panel.innerHTML = `
-    <div class="fresh-head"><h4>Freshness</h4>${due.length ? `<span class="due-badge">${icon("clock")}${due.length} due</span>` : ""}</div>
+    <div class="fresh-head"><h4>Freshness</h4>${due.length ? `<span class="due-badge">${icon("clock")}${due.length} due</span>` : ""}
+      <button class="btn-soft btn-secondary" type="button" data-open-history aria-haspopup="dialog">${icon("history")} History</button>
+    </div>
     ${empty}
     <div class="fresh-rooms">${rooms.map(row).join("")}</div>
     ${go}
     <div class="fresh-legend" aria-label="Map colours">
       ${STEPS.map((s, i) => `<span><i style="background:var(--fresh-${i})"></i>${s.label}</span>`).join("")}
-      <span><i style="background:var(--fresh-${MISSED})"></i>Never reached</span>
+      <span><i style="background:var(--fresh-${MISSED})"></i>No path in a mapped room</span>
       <span><i class="none"></i>No data yet</span>
     </div>
-    ${runs ? `<details class="fresh-runs"><summary>Recent runs</summary><ul>${runs}</ul></details>` : ""}
-    <p class="fresh-note">${S.auth?.demo ? "Made-up history for the demo." : `History since ${since()} · ${f.tracked ?? 0} runs with a map<br>Runs are recorded while this app is running.`}</p>`;
+    <p class="fresh-note">Coverage from ${f.tracked ?? 0} mapped runs since ${since()}.</p>`;
 }
 
 panel.addEventListener("click", async (e) => {

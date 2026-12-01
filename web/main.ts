@@ -15,6 +15,7 @@ import { logout, reconnect, refreshAuth } from "./session";
 import { loadSettings, setChoice } from "./settings";
 import { S, type EditTool, type ViewMode } from "./state";
 import "./assistant";
+import "./history";
 import "./theme";
 
 
@@ -118,7 +119,7 @@ document.addEventListener("click", async (e) => {
 
 // Escape lets go of the rooms, zone or spot picked on the map (the editor has its own keys).
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || S.edit || S.tab !== "home" || closest(e.target, "input, select, textarea")) return;
+  if (e.key !== "Escape" || S.edit || S.tab !== "home" || document.querySelector("dialog[open]") || closest(e.target, "input, select, textarea")) return;
   if (!S.selected.length && !S.zone && !S.pin) return;
   clearPicks();
 });

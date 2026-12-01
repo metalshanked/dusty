@@ -16,7 +16,7 @@ from server import create_app
 
 
 class FixtureService:
-    def __init__(self, _):
+    def __init__(self, _, *, history_dir):
         self.session = None
         self.email = None
         self.write_lock = asyncio.Lock()
@@ -65,6 +65,12 @@ class FixtureService:
     async def action(self, name, params):
         self.commands.append((name, params))
         return {"queued": self.commands[-1]}
+
+    def cleaning_runs(self):
+        return [{"id": "mapped", "mapped": True}, {"id": "unmapped", "mapped": False}]
+
+    async def cleaning_run_map(self, run_id):
+        return b"\x89PNG\r\n\x1a\n" if run_id == "mapped" else None
 
 
 class TokensTest(unittest.TestCase):
@@ -115,6 +121,25 @@ class TokensTest(unittest.TestCase):
         status, _, cookie = self.call("POST", "/api/auth/login", cookie=cookie, body={"code":"fixture","remember":remember})
         self.assertEqual(status, 200)
         return cookie
+
+    def test_cleaning_history_and_maps_require_authentication(self):
+        history = "/api/devices/fixture/history"
+        self.assertEqual(self.call("GET", history)[0], 403)
+        self.assertEqual(self.call("GET", history + "/mapped/map")[0], 403)
+        owner = self.login()
+        self.assertEqual(self.call("GET", history, cookie=owner)[1]["runs"],
+                         [{"id": "mapped", "mapped": True}, {"id": "unmapped", "mapped": False}])
+        self.assertEqual(self.call("GET", history + "/unmapped/map", cookie=owner)[0], 404)
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request("GET", history + "/mapped/map", headers={"Cookie": owner})
+            response = conn.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get("Content-Type"), "image/png")
+            self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+            self.assertTrue(response.read().startswith(b"\x89PNG"))
+        finally:
+            conn.close()
 
     def test_status_across_restart_and_revocation(self):
         owner = self.login()

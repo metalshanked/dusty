@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import statistics
+import tempfile
 import time
 import zlib
 from dataclasses import asdict, dataclass
@@ -46,6 +47,8 @@ class Grid:
     h: int
     clean: str  # packed 1-bit image
     mop: str | None = None
+    layout: str | None = None  # the run's floor mask, when available
+    rooms: list[int] | None = None
 
 
 @dataclass
@@ -60,6 +63,8 @@ class Run:
     source: str = "live"  # live: seen finishing by this app; robot: from the robot's own list; demo
     mode: str | None = None  # cleaning mode (vacuum, vac_and_mop…), when known
     grid: Grid | None = None  # None when the path isn't known
+    error: int | None = None
+    finish_reason: str | None = None
 
 
 def _pack(img: Image.Image) -> str:
@@ -96,11 +101,49 @@ def grid_from_map(m: RenderedMap) -> Grid | None:
     def blocks(lines: list[list[list[float]]]) -> list[Line]:
         return [[(x / SCALE, y / SCALE) for x, y in line] for line in lines]
 
-    return grid_from_lines(
+    grid = grid_from_lines(
         blocks(m.things.get("path") or []),
         blocks(m.things.get("mop_path") or []),
         m.left, m.top + m.img_height - 1, m.width // SCALE, m.height // SCALE,
     )
+    if grid is not None:
+        with Image.open(io.BytesIO(m.mask_png)) as mask:
+            all_rooms = mask.getchannel("R")
+            covered = ImageChops.multiply(all_rooms, _unpack(grid.clean, grid.w, grid.h).convert("L")).histogram()
+            total = all_rooms.histogram()
+            grid.rooms = [rid for rid in sorted(m.rooms) if total[rid] and covered[rid] / total[rid] >= ROOM_DONE]
+        grid.layout = base64.b64encode(m.mask_png).decode()
+    return grid
+
+
+def run_preview(grid: Grid) -> bytes:
+    """Show a run's coverage on its saved floor outline, independent of the active floor."""
+    image = Image.new("RGBA", (grid.w, grid.h))
+    if grid.layout:
+        with Image.open(io.BytesIO(base64.b64decode(grid.layout))) as layout:
+            image.paste("#dce4f0", mask=layout.getchannel("A"))
+            walls = layout.getchannel("G").point(lambda value: 255 if value == 1 else 0)
+            image.paste("#8293ad", mask=walls)
+    image.paste("#356ed5", mask=_unpack(grid.clean, grid.w, grid.h))
+    if grid.mop:
+        image.paste("#088678", mask=_unpack(grid.mop, grid.w, grid.h))
+    if bounds := image.getbbox():
+        image = image.crop(bounds)
+    image = image.resize((image.width * 3, image.height * 3), Image.Resampling.NEAREST)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def run_details(run: Run, names: dict[int, str]) -> dict[str, Any]:
+    grid = run.grid
+    return {
+        "id": run.id, "begin": run.begin, "end": run.end, "duration": run.duration,
+        "area": run.area, "complete": run.complete, "mode": run.mode, "error": run.error,
+        "finish_reason": run.finish_reason, "mapped": grid is not None,
+        "mopped": bool(grid and grid.mop), "has_layout": bool(grid and grid.layout),
+        "rooms": [names.get(rid) or f"Room {rid}" for rid in (grid.rooms or [])] if grid else [],
+    }
 
 
 class History:
@@ -131,8 +174,12 @@ class History:
         mapped = [r.begin for r in self.runs if r.grid]
         return min([self.created, *mapped])
 
-    def has(self, run_id: str) -> bool:
-        return any(r.id == run_id for r in self.runs)
+    def get(self, run_id: str) -> Run | None:
+        return next((run for run in self.runs if run.id == run_id), None)
+
+    def recent(self) -> list[Run]:
+        cutoff = time.time() - KEEP_DAYS * 86400
+        return [run for run in reversed(self.runs) if run.end >= cutoff]
 
     def add(self, run: Run) -> None:
         cutoff = time.time() - KEEP_DAYS * 86400
@@ -178,10 +225,16 @@ class History:
         if not self._path:
             return
         data = {"created": self.created, "intervals": self.intervals, "names": self.names, "runs": [asdict(r) for r in self.runs]}
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, separators=(",", ":")))
-        os.replace(tmp, self._path)
+        self._path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self._path.parent, delete=False) as file:
+                tmp = Path(file.name)
+                json.dump(data, file, separators=(",", ":"))
+            os.replace(tmp, self._path)
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
 
 
 def estimate_model(history: History) -> dict[str, Any]:
@@ -238,9 +291,10 @@ def freshness(history: History, m: RenderedMap, flag: int | None, now: float | N
     clean_t = Image.new("I", (w, h), 0)
     mop_t = Image.new("I", (w, h), 0)
     laid: list[tuple[Run, Image.Image, Image.Image | None]] = []
+    floor_layout = base64.b64encode(m.mask_png).decode()
     for r in on_map:
         g = r.grid
-        if g is None:
+        if g is None or (flag is not None and r.map_flag is None and g.layout != floor_layout):
             continue
         c = _place(_unpack(g.clean, g.w, g.h), g, x0, ytop, w, h)
         mp = _place(_unpack(g.mop, g.w, g.h), g, x0, ytop, w, h) if g.mop else None
@@ -269,22 +323,25 @@ def freshness(history: History, m: RenderedMap, flag: int | None, now: float | N
         return _count(ImageChops.logical_and(room, cover)) / total
 
     rooms = []
+    covers = {r.id: (c, mp) for r, c, mp in laid}
+    latest_unmapped = max((r.end for r in on_map if r.id not in covers), default=0)
     for rid in room_masks:
         last_clean = next((r.end for r, c, _ in reversed(laid) if share(rid, c) >= ROOM_DONE), None)
         last_mop = next((r.end for r, _, mp in reversed(laid) if mp is not None and share(rid, mp) >= ROOM_DONE), None)
         interval = history.interval(flag, rid)
         recent = clean_days.point(lambda d, k=interval: 255 if d <= k else 0).convert("1", dither=Image.Dither.NONE)
         due_from = last_clean if last_clean is not None else since
+        unknown = latest_unmapped > max(last_clean or 0, now - interval * 86400)
         rooms.append({
             "id": rid,
             "last_cleaned": last_clean,
             "last_mopped": last_mop,
             "interval": interval,
             "fresh": round(share(rid, recent), 3),  # share of the floor cleaned within the interval
-            "overdue": now - due_from > interval * 86400,
+            "overdue": not unknown and now - due_from > interval * 86400,
+            "coverage_unknown": unknown or last_clean is None,
         })
 
-    covers = {r.id: (c, mp) for r, c, mp in laid}
     runs = []
     for r in reversed(on_map[-RECENT_RUNS:]):
         c, mp = covers.get(r.id, (None, None))

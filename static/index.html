@@ -96,6 +96,7 @@
                   <button data-tool="goto" aria-pressed="false" aria-label="Go to" title="Send robot to a spot"><svg class="i"><use href="#i-target"/></svg><span>Go to</span></button>
                 </div>
                 <button class="btn-soft" data-act="edit-start" aria-label="Edit map" title="Invisible walls, no-go zones and rooms"><svg class="i"><use href="#i-pencil"/></svg><span>Edit map</span></button>
+                <button class="btn-soft btn-secondary" type="button" data-open-history aria-haspopup="dialog" aria-label="Cleaning history"><svg class="i" aria-hidden="true"><use href="#i-history"/></svg><span>History</span></button>
                 <button class="btn-soft btn-secondary" id="open-assistant" type="button" aria-label="Assistant" title="Type or speak a command"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span>Assistant</span></button>
               </div>
               <div class="head-tools" id="head-edit" hidden>
@@ -188,6 +189,17 @@
     </div>
   </div>
 
+  <dialog class="card app-dialog history-dialog" id="history-dialog" aria-labelledby="history-title">
+    <header class="history-head">
+      <h2 id="history-title"><svg class="i" aria-hidden="true"><use href="#i-history"/></svg>Cleaning history</h2>
+      <div class="button-row">
+        <button class="btn-soft btn-secondary" type="button" id="history-refresh">Refresh list</button>
+        <form method="dialog"><button class="btn-soft btn-secondary" type="submit" autofocus>Close</button></form>
+      </div>
+    </header>
+    <p class="muted" id="history-status" role="status"></p>
+    <div class="history-list" id="history-list"></div>
+  </dialog>
   <dialog class="card assistant-dialog" id="assistant-dialog" aria-labelledby="assistant-title">
     <div class="section-head">
       <h2 id="assistant-title"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg> Assistant</h2>

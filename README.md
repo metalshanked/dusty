@@ -67,6 +67,12 @@ The TLS volume retains the server key across container replacement. The issuing 
 3. Draw your Roborock Remote Viewing pattern across at least four dots, or tap them in order. For a numeric credential, choose **Numeric PIN**. When the form says **Ready to unlock**, select **Unlock & start video**. The viewer confirms the unlock and then waits for the first video frame. Move an object in front of the stationary robot and watch the decoded-frame counter advance for at least ten seconds. Stop, reopen and repeat, then stop again.
 4. In the same browser tab, open **Settings → Device tools**, fetch the map, confirm what you saw and download the report. It includes firmware, SDK version and separate outcomes for map and video. Reports are stored in SQLite in the data volume. Household map caches live in temporary container memory on Linux. Video goes to the browser over WebRTC.
 
+## Cleaning history
+
+Open **History** on the dashboard to see the start, end, duration, area and completion status of the runs Dusty has imported from the robot. Expand **View cleaning map** when a floor plan and path are available. **Freshness** uses the paths Dusty can match to the selected floor. A run with **Path unavailable** still appears in history, and its room coverage is unverified.
+
+Dusty keeps imported runs and their available coverage maps in its local data directory, or in the `dusty_data` volume for Docker. History is separate for each Roborock account and robot, survives restarts, and displays records from the last 120 days.
+
 ## Mobile synchronization
 
 | Operation | Where it takes effect |

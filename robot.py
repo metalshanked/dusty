@@ -50,7 +50,8 @@ from roborock.web_api import RoborockApiClient
 
 import roborock.mqtt.roborock_session as _mqtt_session
 
-from history import Grid, History, Run, estimate_model, freshness, grid_from_map
+from dusty.api_tokens import account_key
+from history import Grid, History, Run, estimate_model, freshness, grid_from_map, run_details, run_preview
 from suspects import pin_name, suspects
 from maprender import MapRenderer, RenderedMap
 
@@ -190,9 +191,9 @@ class DeviceController:
         self._fresh: tuple[tuple, dict[str, Any]] | None = None
         self._sus: tuple[tuple, dict[str, Any]] | None = None
         self._run_seen = False  # a run was going on at the last history check
-        self._history_at = 0.0
-        self._to_backfill: list[int] = []  # older runs from the robot's list, still to fetch
-        self._record_maps: bool | None = None  # whether the robot hands out maps of past runs
+        self._history_at = -float("inf")
+        self._history_ids: list[int] = []
+        self._history_retry: dict[int, tuple[int, float]] = {}
         self._p = device.v1_properties
         self._renderer = MapRenderer()
         self._status_at = 0.0
@@ -497,43 +498,91 @@ class DeviceController:
         st = await self.status()
         if st.get("state") is None:
             return 120  # can't reach it
-        if st.get("job") or st.get("phase") in ("cleaning", "returning", "paused"):
-            self._run_seen = True
-            return 30
-        if self._run_seen or time.monotonic() - self._history_at >= 900:
-            self._run_seen = False
-            self._history_at = time.monotonic()
+        busy = bool(st.get("job")) or st.get("phase") in ("cleaning", "returning", "paused")
+        now = time.monotonic()
+        if busy != self._run_seen or now - self._history_at >= (60 if busy else 900):
             summary = self._p.clean_summary
             await summary.refresh()
-            ids = sorted({int(i) for i in summary.records or []}, reverse=True)
-            if ids and not self.history.has(str(ids[0])) and summary.last_clean_record:
-                # The map keeps showing the last run's path until the next one starts.
-                async with self._map_lock:
-                    await self._refresh_map()
-                grid = grid_from_map(self._map) if self._map else None
-                self.history.add(_run(ids[0], summary.last_clean_record, grid, "live", self._p.status.current_map, self._mode()))
-            self._to_backfill = [rid for rid in ids[1:] if not self.history.has(str(rid))]
-        # Fill in older runs from the robot's own list, one per look.
-        if self._to_backfill:
-            await self._backfill(self._to_backfill.pop(0))
-            return 15
-        return 120
+            self._history_at = time.monotonic()
+            self._run_seen = busy
+            self._history_ids = sorted({int(i) for i in summary.records or []}, reverse=True)
+            self._history_retry = {
+                rid: retry for rid, retry in self._history_retry.items() if rid in self._history_ids
+            }
+            if self._history_ids and summary.last_clean_record:
+                rid = self._history_ids[0]
+                saved = self.history.get(str(rid))
+                if saved is None:
+                    saved = _run(rid, summary.last_clean_record)
+                    self.history.add(saved)
+                if not busy and saved.grid is None and (
+                    saved.map_flag is None or saved.map_flag == self._p.status.current_map
+                ):
+                    await self._capture_last_path(saved)
 
-    async def _backfill(self, rid: int) -> None:
-        record = await self._p.clean_summary.get_clean_record(rid)
-        grid = None
-        if self._record_maps is not False:
-            # Not every robot hands out maps of past runs; ask once and remember.
+        # Import missing records first. A record is useful even if its map never arrives.
+        saved_records = {run.id: run for run in self.history.runs}
+        records = sorted(self._history_ids, key=lambda rid: str(rid) in saved_records)
+        for rid in records:
+            saved = saved_records.get(str(rid))
+            attempts, retry_at = self._history_retry.get(rid, (0, 0.0))
+            if retry_at > time.monotonic() or (saved is not None and (busy or saved.grid is not None)):
+                continue
             try:
-                raw = await asyncio.wait_for(
-                    self._p.map_content.rpc_channel.send_command(RoborockCommand.GET_CLEAN_RECORD_MAP, params=[rid]), 20
-                )
-                rendered = await asyncio.to_thread(self._renderer.render, raw) if isinstance(raw, bytes) else None
-                grid = grid_from_map(rendered) if rendered else None
-            except Exception as err:  # noqa: BLE001
-                _LOGGER.info("No map for past runs from this robot: %s", err or type(err).__name__)
-            self._record_maps = grid is not None
-        self.history.add(_run(rid, record, grid, "robot", None))
+                if saved is None:
+                    record = await self._p.clean_summary.get_clean_record(rid)
+                    self.history.add(_run(rid, record))
+                    self._history_retry.pop(rid, None)
+                    return 15
+                grid = await self._archived_path(rid)
+                if grid is not None:
+                    self.history.add(dataclasses.replace(saved, grid=grid))
+                    self._history_retry.pop(rid, None)
+                    return 15
+            except Exception as err:  # noqa: BLE001 - keep importing other runs
+                _LOGGER.info("Could not read a cleaning record (%s)", type(err).__name__)
+            # Retry per run, with a cap on the request rate for devices without archived maps.
+            attempts = min(attempts + 1, 6)
+            self._history_retry[rid] = (attempts, time.monotonic() + min(900 * 2 ** (attempts - 1), 21600))
+            return 15
+        return 15 if busy else 120
+
+    async def _capture_last_path(self, run: Run) -> None:
+        """The robot's current map can carry the most recently completed run's path."""
+        try:
+            async with self._map_lock:
+                await self._refresh_map()
+                mapped = self._map
+                floor = self._map_floor
+            if mapped is not None and (run.map_flag is None or run.map_flag == floor):
+                grid = await asyncio.to_thread(grid_from_map, mapped)
+                if grid is not None:
+                    self.history.add(dataclasses.replace(run, grid=grid, source="live", map_flag=floor, mode=self._mode()))
+        except Exception as err:  # noqa: BLE001 - still serve the robot's run record
+            _LOGGER.info("Could not save the last cleaning path (%s)", type(err).__name__)
+
+    async def _archived_path(self, rid: int) -> Grid | None:
+        raw = await asyncio.wait_for(
+            self._p.map_content.rpc_channel.send_command(RoborockCommand.GET_CLEAN_RECORD_MAP, params=[rid]), 20
+        )
+        if not isinstance(raw, bytes):
+            return None
+        # The live renderer keeps image state. A historical render must not replace it.
+        def decode() -> Grid | None:
+            rendered = MapRenderer().render(raw)
+            return grid_from_map(rendered) if rendered is not None else None
+
+        return await asyncio.to_thread(decode)
+
+    def cleaning_runs(self) -> list[dict[str, Any]]:
+        return [
+            run_details(run, self._room_names if run.map_flag is not None and run.map_flag == self._room_names_flag else {})
+            for run in self.history.recent()
+        ]
+
+    async def cleaning_run_map(self, run_id: str) -> bytes | None:
+        run = self.history.get(run_id)
+        return await asyncio.to_thread(run_preview, run.grid) if run is not None and run.grid is not None else None
 
     def _mode(self) -> str | None:
         try:
@@ -965,7 +1014,7 @@ def _version(raw: bytes) -> str:
     return hashlib.sha1(raw).hexdigest()[:12]
 
 
-def _run(rid: int, record: CleanRecord, grid: Grid | None, source: str, flag: int | None, mode: str | None = None) -> Run:
+def _run(rid: int, record: CleanRecord) -> Run:
     """A history entry from one of the robot's clean records (their ids are start times)."""
     begin = int(record.begin or rid)
     return Run(
@@ -975,10 +1024,10 @@ def _run(rid: int, record: CleanRecord, grid: Grid | None, source: str, flag: in
         duration=record.duration,
         area=record.square_meter_area,
         complete=None if record.complete is None else bool(record.complete),
-        map_flag=record.map_flag if record.map_flag is not None else flag,
-        source=source,
-        mode=mode,
-        grid=grid,
+        map_flag=record.map_flag,
+        source="robot",
+        error=record.error,
+        finish_reason=record.finish_reason.display_name if record.finish_reason is not None else None,
     )
 
 
@@ -1073,8 +1122,9 @@ class RoborockService:
 
     demo = False
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, *, history_dir: Path) -> None:
         self._data_dir = data_dir
+        self._history_dir = history_dir
         self._session_file = data_dir / "session.json"
         self._cache = SafeCache(data_dir / "cache.pkl")
         self._session: dict[str, Any] | None = None
@@ -1226,7 +1276,7 @@ class RoborockService:
             await self._flush_cache()
             for dev in await self._manager.get_devices():
                 if dev.v1_properties is not None:
-                    history = History(self._data_dir / f"history-{dev.duid}.json")
+                    history = self._cleaning_history(dev.duid)
                     ctrl = DeviceController(dev, self.read_room_names, history, self._data_dir, self._cache)
                     self._controllers[dev.duid] = ctrl
                     self._watchers.append(asyncio.create_task(ctrl.watch()))
@@ -1234,6 +1284,11 @@ class RoborockService:
             self._connect_error = f"Could not connect to Roborock ({type(err).__name__})."
             _LOGGER.warning("%s", self._connect_error)
             raise RoborockException(self._connect_error) from None
+
+    def _cleaning_history(self, duid: str) -> History:
+        account = account_key(self.session_for_storage())
+        device = hashlib.sha256(duid.encode()).hexdigest()
+        return History(self._history_dir / account / f"{device}.json")
 
     async def _seed_ips(self) -> None:
         """Robot addresses remembered from earlier, so the direct link works from the start."""

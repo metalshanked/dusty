@@ -34,7 +34,7 @@ BUNDLE = STATIC / "dist" / "main.js"  # built from web/*.ts by `npm run build`
 def create_app(data_dir: Path = Path("/data")) -> FastAPI:
     from robot import RoborockService
     runtime = tempfile.TemporaryDirectory(prefix="dusty-", dir="/dev/shm" if Path("/dev/shm").is_dir() else None)
-    service = RoborockService(Path(runtime.name))
+    service = RoborockService(Path(runtime.name), history_dir=data_dir / "cleaning-history")
     login_lock = asyncio.Lock()
     owner = None
     pending_until = 0.0
@@ -285,6 +285,16 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
     @app.get("/api/devices/{duid}/freshness")
     async def freshness(duid: str):
         return await (await ctrl(duid)).freshness()
+
+    @app.get("/api/devices/{duid}/history")
+    async def cleaning_history(duid: str):
+        return {"runs": (await ctrl(duid)).cleaning_runs()}
+
+    @app.get("/api/devices/{duid}/history/{run_id}/map")
+    async def cleaning_history_map(duid: str, run_id: str):
+        if image := await (await ctrl(duid)).cleaning_run_map(run_id):
+            return Response(content=image, media_type="image/png")
+        raise HTTPException(404, "Cleaning path unavailable.")
 
     @app.get("/api/devices/{duid}/suspects")
     async def suspects(duid: str):

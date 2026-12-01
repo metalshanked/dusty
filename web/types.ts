@@ -186,6 +186,7 @@ export interface RoomFreshness {
   interval: number; // days it may go between cleans
   fresh: number; // share of its floor cleaned within that interval
   overdue: boolean;
+  coverage_unknown: boolean;
 }
 
 export interface RunSummary {
