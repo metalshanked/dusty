@@ -27,6 +27,7 @@ export interface EditState {
   drag: boolean;
   saving: boolean;
   awaiting: ((map: MapPayload) => boolean) | null;
+  closeOnConfirmation: boolean;
 }
 
 /** Things you can show or hide on every map view. */

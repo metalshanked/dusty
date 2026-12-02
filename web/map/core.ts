@@ -59,7 +59,7 @@ export async function setMap(res: Extract<MapResponse, { image: string }>): Prom
     ed.rooms = ed.rooms.filter((id) => ids.has(id));
     updateEditFromMap(m);
     // Pick up the robot's walls and zones unless the user has unsaved changes or is mid-drag.
-    if (ed.mode === "walls" && !ed.dirty && !ed.saving && !ed.awaiting && !isEditGesture()) {
+    if (S.edit === ed && ed.mode === "walls" && !ed.dirty && !ed.saving && !ed.awaiting && !isEditGesture()) {
       ed.items = copyRestrictions();
       if (!ed.items.some((i) => i.id === ed.sel)) ed.sel = null;
     }

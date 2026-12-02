@@ -29,16 +29,28 @@ def check(base):
              "current_map": 0, "maps": [{"flag": 0, "name": "Main Floor"}], "no_carpet_zones": 0,
              "restrictions": [], "robot": None, "charger": None}
     calls = []
+    reject_next_save = False
+    delay_confirmation = False
+    pending_restrictions = None
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 1440, "height": 950})
-        errors = []
+        errors, prompts = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def dismiss_prompt(dialog):
+            prompts.append(dialog.message)
+            dialog.dismiss()
+
+        page.on("dialog", dismiss_prompt)
         page.route("**/api/**", lambda route: route.fulfill(status=503, json={"detail": "Offline fixture"}))
         page.route("**/api/auth", lambda route: route.fulfill(json={"logged_in": True}))
         page.route("**/api/devices", lambda route: route.fulfill(json=[
             {"duid": "fixture", "name": "Test vacuum", "model": "roborock.vacuum.a288", "supported": True}]))
-        page.route("**/api/devices/fixture/map*", lambda route: route.fulfill(json=floor))
+        def get_map(route):
+            route.fulfill(json={"available": False} if pending_restrictions is not None else floor)
+
+        page.route("**/api/devices/fixture/map*", get_map)
 
         def rename(route):
             if route.request.method == "GET":
@@ -56,12 +68,22 @@ def check(base):
             route.fulfill(json={"confirmed": True})
 
         def action(route):
+            nonlocal reject_next_save, pending_restrictions
             body = route.request.post_data_json
             assert body["revision"] == floor["edit_revision"], body
             name = body["action"]
             calls.append(name)
             if name == "save_restrictions":
-                floor["restrictions"] = [dict(item, id=f"zone-{index}") for index, item in enumerate(body["items"])]
+                if reject_next_save:
+                    reject_next_save = False
+                    route.fulfill(status=502, json={"detail": "The robot could not save the test zone."})
+                    return
+                restrictions = [dict(item, id=f"zone-{index}") for index, item in enumerate(body["items"])]
+                if delay_confirmation:
+                    pending_restrictions = restrictions
+                    route.fulfill(json={})
+                    return
+                floor["restrictions"] = restrictions
             elif name == "merge_rooms":
                 assert body["rooms"] == [4, 5]
                 floor["rooms"].pop()
@@ -116,6 +138,42 @@ def check(base):
             expect(page.locator("#map-foot .budget")).to_have_text(f"{index * 4}/68 points")
             expect(roles("button", name="Done editing")).to_be_visible()
 
+        tools.get_by_role("button", name="Select", exact=True).click()
+        polygon = page.locator('[data-rid="zone-0"] polygon')
+        original = polygon.get_attribute("points")
+        box = polygon.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 24, y + 16, steps=8)
+        page.mouse.up()
+        moved = polygon.get_attribute("points")
+        assert moved != original
+
+        reject_next_save = True
+        done = roles("button", name="Done editing", exact=True)
+        done.click()
+        expect(page.get_by_text("The robot could not save the test zone.", exact=True)).to_be_visible()
+        expect(done).to_be_enabled()
+        expect(polygon).to_have_attribute("points", moved)
+        expect(save).to_be_enabled()
+
+        delay_confirmation = True
+        with page.expect_response(lambda response: "/map?" in response.url and "refresh=true" in response.url):
+            done.click()
+        expect(roles("button", name="Confirming…")).to_be_disabled()
+        expect(page.locator("#map-foot [role=status]")).to_have_text("Waiting for the updated map from Roborock…")
+        expect(polygon).to_have_attribute("points", moved)
+        assert pending_restrictions is not None
+        assert pending_restrictions[0]["mm"] != floor["restrictions"][0]["mm"]
+        assert pending_restrictions[1] == floor["restrictions"][1]
+        floor["restrictions"], pending_restrictions = pending_restrictions, None
+        floor["version"] = floor["edit_revision"] = f"geometry-{len(calls)}"
+        roles("button", name="Refresh map").click()
+        expect(roles("button", name="Edit map", exact=True)).to_be_visible()
+        expect(polygon).to_have_attribute("points", moved)
+
+        roles("button", name="Edit map", exact=True).click()
         roles("button", name="Rooms", exact=True).click()
         tools.get_by_role("button", name="Merge").click()
         roles("button", name="Test Kitchen", exact=True).click()
@@ -134,7 +192,8 @@ def check(base):
         roles("button", name="Done editing").click()
         expect(roles("button", name="Edit map", exact=True)).to_be_visible()
         expect(tools).to_be_hidden()
-        assert calls == ["rename", "save_restrictions", "save_restrictions", "merge_rooms", "split_room"], calls
+        assert calls == ["rename", *(["save_restrictions"] * 4), "merge_rooms", "split_room"], calls
+        assert not prompts, prompts
         assert not errors, errors
         browser.close()
 

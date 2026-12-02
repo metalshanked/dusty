@@ -105,7 +105,11 @@ export function startEdit(): void {
     toast("Pause or dock the robot to edit the map");
     return;
   }
-  S.edit = { revision: S.map.edit_revision, mode: "rooms", tool: "rename", items: copyRestrictions(), sel: null, dirty: false, history: [], rooms: [], line: null, draft: null, drag: false, saving: false, awaiting: null };
+  S.edit = {
+    revision: S.map.edit_revision, mode: "rooms", tool: "rename", items: copyRestrictions(), sel: null,
+    dirty: false, history: [], rooms: [], line: null, draft: null, drag: false, saving: false,
+    awaiting: null, closeOnConfirmation: false,
+  };
   S.selected = [];
   S.zone = null;
   S.pin = null;
@@ -125,6 +129,19 @@ export function endEdit(force = false): void {
   renderEditChrome();
   applyView();
   refreshMapOverlays();
+}
+
+export async function finishEdit(): Promise<void> {
+  const ed = S.edit;
+  if (!ed || ed.saving) return;
+  if (ed.awaiting) {
+    ed.closeOnConfirmation = true;
+    renderEditChrome();
+    refreshEditedMap();
+    return;
+  }
+  if (ed.dirty) return saveRestrictions(true);
+  endEdit(true);
 }
 
 export function setEditMode(mode: "walls" | "rooms"): void {
@@ -179,7 +196,10 @@ function renderEditChrome(): void {
       button.setAttribute("aria-pressed", String(active));
       button.disabled = editBusy(e);
     });
-    $<HTMLButtonElement>("[data-act=edit-done]").disabled = e.saving;
+    const done = $<HTMLButtonElement>("[data-act=edit-done]");
+    const finishing = e.closeOnConfirmation && !!e.awaiting;
+    done.disabled = e.saving || finishing;
+    done.textContent = e.saving ? "Saving…" : finishing ? "Confirming…" : "Done editing";
   }
   syncInnerClasses();
 }
@@ -509,8 +529,12 @@ export function updateEditFromMap(map: MapPayload): void {
     if (!ed.awaiting(map)) return;
     ed.awaiting = null;
     ed.items = copyRestrictions();
-    renderEditChrome();
     toast("Map change confirmed.");
+    if (ed.closeOnConfirmation) {
+      endEdit(true);
+      return;
+    }
+    renderEditChrome();
   }
   if (!ed.dirty && !ed.line && !ed.rooms.length && !ed.draft && !ed.drag && !roomDialog.open) {
     ed.revision = map.edit_revision;
@@ -523,6 +547,7 @@ export function refreshEditedMap(): void {
 
 async function saveMapEdit(
   ed: EditState, write: () => Promise<unknown>, confirmed: (map: MapPayload) => boolean,
+  closeOnConfirmation = false,
 ): Promise<void> {
   ed.saving = true;
   renderEditChrome();
@@ -537,7 +562,7 @@ async function saveMapEdit(
     }
   }
   if (ed !== S.edit) return;
-  Object.assign(ed, { dirty: false, sel: null, history: [], rooms: [], line: null, awaiting: confirmed });
+  Object.assign(ed, { dirty: false, sel: null, history: [], rooms: [], line: null, awaiting: confirmed, closeOnConfirmation });
   if (roomDialog.open) roomDialog.close();
   if (S.map) updateEditFromMap(S.map);
   renderEditChrome();
@@ -547,9 +572,13 @@ async function saveMapEdit(
   }
 }
 
-export async function saveRestrictions(): Promise<void> {
+export async function saveRestrictions(closeOnConfirmation = false): Promise<void> {
   const ed = S.edit;
-  if (!ed || editBusy(ed) || !ed.dirty || S.map?.no_carpet_zones) return;
+  if (!ed || editBusy(ed) || !ed.dirty) return;
+  if (S.map?.no_carpet_zones) {
+    toast("Edit restrictions in the Roborock app to preserve your no-carpet zones.", true);
+    return;
+  }
   const items = ed.items.map(({ type, mm }) => ({ type, mm }));
   const key = (list: typeof items) => list.map(({type, mm}) => {
     const points = mm.flatMap((x, i) => i % 2 ? [] : [`${x},${mm[i + 1]}`]);
@@ -558,7 +587,7 @@ export async function saveRestrictions(): Promise<void> {
   const expected = key(items);
   try {
     await saveMapEdit(ed, () => doAction("save_restrictions", { revision: ed.revision, items }, { quiet: true }),
-      (map) => key(map.restrictions) === expected);
+      (map) => key(map.restrictions) === expected, closeOnConfirmation);
   } catch {
     // The action reports the robot's error and the draft stays open.
   }

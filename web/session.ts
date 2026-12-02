@@ -262,6 +262,7 @@ export async function pollMap(force = false, fresh = false): Promise<void> {
     if (S.map && S.mask) q.set("img", S.map.image);
     const qs = q.toString();
     const m = await api<MapResponse>(devicePath(`map${qs ? `?${qs}` : ""}`));
+    if (!m.available && !m.floor_changed && S.edit) return; // retain the draft during a temporary map outage
     if (!m.available || (!m.unchanged && S.map && S.map.current_map !== m.current_map)) {
       endEdit(true);
       S.selected = [];
