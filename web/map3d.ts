@@ -378,7 +378,7 @@ export class Map3D {
       this.restrictions.remove(child);
       if (child instanceof THREE.Mesh || child instanceof THREE.Line) child.geometry.dispose();
     }
-    const colour: Record<RestrictionType, number> = { wall: 0xe5484d, no_go: 0xe5484d, no_mop: 0x8b5cf6 };
+    const colour: Record<RestrictionType, number> = { threshold: 0x087d67, wall: 0xe5484d, no_go: 0xe5484d, no_mop: 0x8b5cf6 };
     for (const it of items) {
       const pts = it.pts.map(([x, y]): Pt => [x / this.scale - this.W / 2, y / this.scale - this.H / 2]);
       const mat = new THREE.MeshBasicMaterial({

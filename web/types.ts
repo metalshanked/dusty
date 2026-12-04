@@ -74,7 +74,7 @@ export interface Room extends Point {
   h?: number;
 }
 
-export type RestrictionType = "wall" | "no_go" | "no_mop";
+export type RestrictionType = "wall" | "no_go" | "no_mop" | "threshold";
 
 export interface Restriction {
   id: string;
@@ -120,6 +120,7 @@ export interface MapPayload {
   robot_room: number | null;
   restrictions: Restriction[];
   no_carpet_zones: number;
+  threshold_editing?: boolean;
   frame?: MapFrame; // missing from servers older than the map editor
   // Things drawn over the floor, in base px (missing from older servers).
   path?: Polyline[];

@@ -325,7 +325,7 @@ def create_app(data_dir: Path = Path("/data")) -> FastAPI:
                 if not secrets.compare_digest(plan.confirmation, command.confirmation):
                     raise HTTPException(409, "The vacuum or room settings changed. Preview the command again.")
                 return await controller.action(plan.action, plan.params)
-            if name in {"merge_rooms", "split_room", "save_restrictions"}:
+            if name in {"merge_rooms", "split_room", "save_restrictions", "save_thresholds"}:
                 await controller.check_edit_revision(body.get("revision"))
             return await controller.action(name, body)
 

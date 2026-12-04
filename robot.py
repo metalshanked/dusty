@@ -363,6 +363,7 @@ class DeviceController:
         payload = self._map.as_payload(names, self._room_names, images=include_images and img != self._map.image_version)
         payload["version"] = version
         payload["edit_revision"] = self.edit_revision()
+        payload["threshold_editing"] = self._supports_thresholds()
         payload["available"] = True
         payload["maps"] = self._maps or []
         payload["current_map"] = self._p.status.current_map
@@ -929,6 +930,26 @@ class DeviceController:
                 t.smart_wash = smart
             case "reset_consumable":
                 await send(RoborockCommand.RESET_CONSUMABLE, [params["key"]])
+            case "save_thresholds":
+                self._require_editable()
+                self._require_map()
+                floor = s.current_map
+                if not self._supports_thresholds():
+                    raise ValueError("Threshold editing is unavailable on this floor.")
+                zones = params.get("items")
+                if not isinstance(zones, list) or len(zones) > 17 or any(
+                    not isinstance(zone, list) or len(zone) != 8
+                    or any(type(value) is not int or not 0 <= value <= 51200 for value in zone)
+                    for zone in zones
+                ):
+                    raise ValueError("Invalid threshold geometry.")
+                reply = await send(RoborockCommand.APP_SET_SMART_DOOR_SILL, {
+                    "map_index": floor, "zones": [[2, *zone] for zone in zones],
+                    "sides_infos": [[0, 0, 0, 0] for _ in zones],
+                })
+                if reply not in ("ok", ["ok"]):
+                    raise RoborockException("The robot did not acknowledge the threshold edit.")
+                self._map_at = 0.0
             case "save_restrictions":
                 self._require_editable()
                 if self._require_map().no_carpet_zones:
@@ -979,6 +1000,13 @@ class DeviceController:
             await trait.enable()
         else:
             await trait.disable()
+
+    def _supports_thresholds(self) -> bool:
+        features = getattr(self._p, "device_features", None)
+        return type(self._p.status.current_map) is int and bool(
+            getattr(features, "is_support_smart_door_sill", False)
+            or getattr(features, "is_support_custom_door_sill", False)
+        )
 
     def edit_revision(self) -> str:
         m = self._require_map()

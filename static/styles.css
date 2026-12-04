@@ -1184,3 +1184,6 @@ details[open] > .control-row .control-chevron { transform: rotate(90deg); }
   #open-assistant > span { display: inline; }
   #head-normal [data-open-history] > span { display: inline; }
 }
+
+.shape.threshold polygon { fill: #0e9f8055; stroke: #087d67; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.shape.threshold.sel polygon { stroke: #2563eb; }

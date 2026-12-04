@@ -16,9 +16,9 @@ import { applyView } from "./panzoom";
 import { setViewMode } from "./views";
 
 const EDIT_LIMIT = 68; // corner points the robot can store
-const RESTRICTION_LABEL: Record<RestrictionType, string> = { wall: "Invisible wall", no_go: "No-go zone", no_mop: "No-mop zone" };
+const RESTRICTION_LABEL: Record<RestrictionType, string> = { wall: "Invisible wall", no_go: "No-go zone", no_mop: "No-mop zone", threshold: "Threshold" };
 const EDIT_TOOLS: Record<"walls" | "rooms", [EditTool, string, string][]> = {
-  walls: [["select", "pointer", "Select"], ["wall", "wall", "Invisible wall"], ["no_go", "ban", "No-go zone"], ["no_mop", "drop-off", "No-mop zone"]],
+  walls: [["select", "pointer", "Select"], ["wall", "wall", "Invisible wall"], ["no_go", "ban", "No-go zone"], ["no_mop", "drop-off", "No-mop zone"], ["threshold", "wall", "Threshold"]],
   rooms: [["rename", "pencil", "Rename"], ["merge", "merge", "Merge"], ["split", "scissors", "Split"]],
 };
 const editBusy = (ed: EditState) => ed.saving || !!ed.awaiting;
@@ -53,7 +53,7 @@ export function itemPx(it: { mm: number[] }): Pt[] {
 const setItemPx = (it: EditItem, pts: Pt[]) => {
   it.mm = pts.flatMap(([x, y]) => pxToMm(x, y));
 };
-const pointsUsed = (items: EditItem[]) => items.reduce((n, it) => n + (it.type === "wall" ? 2 : 4), 0);
+const pointsUsed = (items: EditItem[]) => items.reduce((n, it) => n + (it.type === "threshold" ? 0 : it.type === "wall" ? 2 : 4), 0);
 const roomName = (id: number) => S.map?.rooms.find((r) => r.id === id)?.name || `Room ${id}`;
 const selectedItem = (): EditItem | undefined => (S.edit ? S.edit.items.find((i) => i.id === S.edit?.sel) : undefined);
 
@@ -77,7 +77,7 @@ function isAxisRect(pts: Pt[]): boolean {
   );
 }
 
-const canResize = (it: EditItem) => it.type === "wall" || isAxisRect(itemPx(it));
+const canResize = (it: EditItem) => it.type === "wall" || (it.type !== "threshold" && isAxisRect(itemPx(it)));
 
 /* ---- entering and leaving ---- */
 
@@ -194,7 +194,8 @@ function renderEditChrome(): void {
       const active = button.dataset.etool === e.tool;
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
-      button.disabled = editBusy(e);
+      button.disabled = editBusy(e) || (button.dataset.etool === "threshold" && !S.map?.threshold_editing);
+      if (button.dataset.etool === "threshold") button.title = S.map?.threshold_editing ? "Draw across a physical sill" : "Threshold editing unavailable on this floor";
     });
     const done = $<HTMLButtonElement>("[data-act=edit-done]");
     const finishing = e.closeOnConfirmation && !!e.awaiting;
@@ -315,7 +316,8 @@ export function editPointerDown(e: PointerEvent): EditGesture | null {
   if (ed.tool !== "select") {
     if (S.map?.no_carpet_zones) return null;
     const type = ed.tool as RestrictionType;
-    if (pointsUsed(ed.items) + (type === "wall" ? 2 : 4) > EDIT_LIMIT) {
+    if (type === "threshold" && !S.map?.threshold_editing) return null;
+    if (type !== "threshold" && pointsUsed(ed.items) + (type === "wall" ? 2 : 4) > EDIT_LIMIT) {
       toast("The robot can't store more walls or zones. Delete one first.");
       return null;
     }
@@ -390,7 +392,7 @@ export function editPointerUp(e: PointerEvent, g: EditGesture): void {
     if (!draft) return;
     const { type, a, b } = draft;
     const min = (0.3 / 0.05) * m.scale; // 30cm
-    const ok = type === "wall" ? Math.hypot(b[0] - a[0], b[1] - a[1]) >= min : Math.abs(b[0] - a[0]) >= min && Math.abs(b[1] - a[1]) >= min;
+    const ok = type === "wall" || type === "threshold" ? Math.hypot(b[0] - a[0], b[1] - a[1]) >= min : Math.abs(b[0] - a[0]) >= min && Math.abs(b[1] - a[1]) >= min;
     if (!ok) {
       toast(type === "wall" ? "Drag a little further to draw a wall" : "Drag a little further to draw a zone");
       refreshEdit();
@@ -399,6 +401,14 @@ export function editPointerUp(e: PointerEvent, g: EditGesture): void {
     pushHistory(snapshot());
     const it: EditItem = { id: `new-${Date.now()}`, type, mm: [] };
     setItemPx(it, type === "wall" ? [a, b] : rectPx(a[0], a[1], b[0], b[1]));
+    if (type === "threshold") {
+      const [ax, ay] = pxToMm(...a);
+      const [bx, by] = pxToMm(...b);
+      const length = Math.hypot(bx - ax, by - ay);
+      const dx = (ay - by) * 57 / length;
+      const dy = (bx - ax) * 57 / length;
+      it.mm = [ax + dx, ay + dy, bx + dx, by + dy, bx - dx, by - dy, ax - dx, ay - dy].map(Math.round);
+    }
     ed.items.push(it);
     Object.assign(ed, { sel: it.id, tool: "select", dirty: true });
     renderEditChrome();
@@ -444,7 +454,8 @@ export function renderEditFoot(): void {
   if (ed.mode === "walls") {
     const it = selectedItem();
     const hint =
-      ed.tool === "wall" ? "Drag across the map to draw an invisible wall. The robot won't cross it."
+      ed.tool === "threshold" ? "Draw a line across a physical doorway sill."
+      : ed.tool === "wall" ? "Drag across the map to draw an invisible wall. The robot won't cross it."
       : ed.tool === "no_go" ? "Drag to draw a no-go zone. The robot stays out of it."
       : ed.tool === "no_mop" ? "Drag to draw a no-mop zone. The robot vacuums there but won't mop."
       : it ? `${RESTRICTION_LABEL[it.type]} selected. Drag to move it${canResize(it) ? ", drag the dots to resize" : ""}, or delete it.`
@@ -585,8 +596,19 @@ export async function saveRestrictions(closeOnConfirmation = false): Promise<voi
     return `${type}:${points.sort().join(";")}`;
   }).sort().join("|");
   const expected = key(items);
+  const before = copyRestrictions();
+  const isThreshold = (item: {type: RestrictionType}) => item.type === "threshold";
+  const thresholds = items.filter(isThreshold);
+  const restrictions = items.filter(item => !isThreshold(item));
+  const thresholdChanged = key(thresholds) !== key(before.filter(isThreshold));
+  if (thresholdChanged && key(restrictions) !== key(before.filter(item => !isThreshold(item)))) {
+    toast("Save threshold edits separately from walls and zones.", true);
+    return;
+  }
   try {
-    await saveMapEdit(ed, () => doAction("save_restrictions", { revision: ed.revision, items }, { quiet: true }),
+    await saveMapEdit(ed, () => thresholdChanged
+      ? doAction("save_thresholds", { revision: ed.revision, items: thresholds.map(item => item.mm) }, { quiet: true })
+      : doAction("save_restrictions", { revision: ed.revision, items: restrictions }, { quiet: true }),
       (map) => key(map.restrictions) === expected, closeOnConfirmation);
   } catch {
     // The action reports the robot's error and the draft stays open.

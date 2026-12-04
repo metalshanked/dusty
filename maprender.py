@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import struct
 import io
 from dataclasses import dataclass, field
 from typing import Any
@@ -234,7 +235,7 @@ class MapRenderer:
             robot=_point(base, base.vacuum_position, with_angle=True),
             charger=_point(base, base.charger),
             robot_room=base.vacuum_room,
-            restrictions=_restrictions(base),
+            restrictions=_restrictions(base) + _thresholds(raw),
             no_carpet_zones=len(base.no_carpet_areas or []),
             things=_things(base),
             top=dims.top,
@@ -257,6 +258,26 @@ def _point(map_data: MapData, p: Point | None, with_angle: bool = False) -> dict
     if with_angle:
         out["a"] = p.a or 0
     return out
+
+
+def _thresholds(raw: bytes) -> list[dict[str, Any]]:
+    """Read editable sill quadrilaterals from the legacy map's threshold block."""
+    offset = struct.unpack_from("<H", raw, 2)[0]
+    result = []
+    while offset + 8 <= len(raw):
+        kind, header, size = struct.unpack_from("<HHI", raw, offset)
+        body = offset + header
+        if header < 8 or body + size > len(raw):
+            break
+        if kind == 28:
+            count = struct.unpack_from("<H", raw, offset + 8)[0] if header >= 12 else int(size > 0)
+            if count * 16 != size:
+                raise ValueError("Unrecognized threshold format")
+            for i in range(count):
+                corners = list(struct.unpack_from("<8H", raw, body + i * 16))
+                result.append({"id": f"threshold-{len(result)}", "type": "threshold", "mm": corners})
+        offset = body + size
+    return result
 
 
 def _restrictions(map_data: MapData) -> list[dict[str, Any]]:
